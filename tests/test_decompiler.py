@@ -1123,5 +1123,37 @@ def finish(value):
         self.assertNotIn("\n    else:\n", text)
 
 
+    def test_nested_enumerate_target_is_restored_and_verified(self):
+        from kestrel.core.decompiler import _verify_and_fallback
+        original = "def build(fields):\n    for index, (label, value) in enumerate(fields):\n        display(index, label, value)\n"
+        damaged = "def build(fields):\n    for label, value in enumerate(fields):\n        display(index, label, value)\n"
+        text,warnings = _verify_and_fallback(damaged,compile_module(original,"sample.py"))
+        self.assertFalse(warnings)
+        self.assertIn("index, (label, value)",text)
+
+    def test_statement_moved_into_try_is_restored_with_handler_return(self):
+        from kestrel.core.decompiler import _verify_and_fallback
+        original = "def update():\n    try:\n        value = compute()\n    except ValueError as error:\n        report(error)\n        return\n    display(value)\n"
+        damaged = "def update():\n    try:\n        value = compute()\n        display(value)\n        return None\n    except ValueError as error:\n        report(error)\n"
+        text,warnings = _verify_and_fallback(damaged,compile_module(original,"sample.py"))
+        self.assertFalse(warnings)
+        self.assertNotIn("DISASSEMBLY FALLBACK",text)
+
+    def test_duplicate_chained_guard_is_restored(self):
+        from kestrel.core.decompiler import _verify_and_fallback
+        original = "def check(value):\n    if not 1 <= value <= 100:\n        raise ValueError('outside bounds')\n    return value\n"
+        damaged = "def check(value):\n    if not 1 <= value or not value <= 100:\n        raise ValueError('outside bounds')\n    raise ValueError('outside bounds')\n    return value\n"
+        text,warnings = _verify_and_fallback(damaged,compile_module(original,"sample.py"))
+        self.assertFalse(warnings)
+        self.assertIn("1 <= value <= 100",text)
+
+    def test_unverified_nested_target_stays_partial(self):
+        from kestrel.core.decompiler import _verify_and_fallback
+        original = "def build(fields):\n    for index, (label, value) in enumerate(fields):\n        display(index, label, value)\n"
+        damaged = "def build(fields):\n    for label, value in enumerate(fields):\n        wrong(index, label, value)\n"
+        text,warnings = _verify_and_fallback(damaged,compile_module(original,"sample.py"))
+        self.assertTrue(warnings)
+        self.assertIn("DISASSEMBLY FALLBACK",text)
+
 if __name__ == "__main__":
     unittest.main()

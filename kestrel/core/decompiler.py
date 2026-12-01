@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import copy
 import dis
 import io
 import json
@@ -907,6 +908,125 @@ def _repair_generated_ast(
     return changed
 
 
+def _repair_verified_scope_shapes(tree: ast.Module, original: types.CodeType) -> bool:
+    original_codes = _code_objects(original)
+    try:
+        baseline = compile(ast.fix_missing_locations(tree), "<repair-check>", "exec", dont_inherit=True)
+    except (SyntaxError, ValueError, TypeError):
+        return False
+    affected = set(_bytecode_mismatches(original, baseline))
+    changed = False
+    operators = {"<": ast.Lt, "<=": ast.LtE, ">": ast.Gt, ">=": ast.GtE, "==": ast.Eq, "!=": ast.NotEq}
+
+    def matches(name, expected):
+        try:
+            compiled = compile(ast.fix_missing_locations(tree), "<repair-check>", "exec", dont_inherit=True)
+        except (SyntaxError, ValueError, TypeError):
+            return False
+        group = _code_objects(compiled).get(name, [])
+        return bool(group and not _bytecode_mismatches(expected, group[0]))
+
+    for scope_name, node in _ast_scopes(tree).items():
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        original_name = next((name for name in original_codes if name.replace('.<locals>.', '.') == scope_name), None)
+        if original_name is None or original_name not in affected:
+            continue
+        expected = original_codes[original_name][0]
+        if matches(original_name, expected):
+            continue
+        snapshot = copy.deepcopy(node.body)
+        instructions = list(dis.get_instructions(expected))
+
+        # Recover nested assignment targets directly from UNPACK_SEQUENCE / STORE instructions.
+        def unpack_target(index):
+            if index >= len(instructions):
+                return None, index
+            item = instructions[index]
+            if item.opname in {'STORE_FAST', 'STORE_NAME', 'STORE_DEREF'}:
+                return ast.Name(id=item.argval, ctx=ast.Store()), index + 1
+            if item.opname == 'UNPACK_SEQUENCE' and 0 <= item.arg <= 32:
+                elements = []
+                index += 1
+                for _ in range(item.arg):
+                    target, index = unpack_target(index)
+                    if target is None:
+                        return None, index
+                    elements.append(target)
+                return ast.Tuple(elts=elements, ctx=ast.Store()), index
+            return None, index
+
+        targets = [unpack_target(index + 1)[0] for index,item in enumerate(instructions) if item.opname == 'FOR_ITER']
+        loops = [item for item in ast.walk(node) if isinstance(item, ast.For)]
+        if len(targets) == len(loops):
+            for loop, target in zip(loops, targets):
+                if target is not None:
+                    loop.target = target
+
+        # Repair duplicated raising guards around chained comparisons.
+        guards = {}
+        for index in range(len(instructions) - 8):
+            items = instructions[index:index + 9]
+            if ([item.opname for item in items[:5]] != ['LOAD_CONST','LOAD_FAST','SWAP','COPY','COMPARE_OP']
+                    or items[2].arg != 2 or items[3].arg != 2
+                    or not items[5].opname.startswith('POP_JUMP')
+                    or items[6].opname != 'LOAD_CONST' or items[7].opname != 'COMPARE_OP'
+                    or items[4].argval not in operators or items[7].argval not in operators):
+                continue
+            for stop in range(index + 8, min(len(instructions), index + 45)):
+                if instructions[stop].opname != 'RAISE_VARARGS':
+                    continue
+                before = instructions[stop-3:stop]
+                if [item.opname for item in before] == ['LOAD_GLOBAL','LOAD_CONST','CALL']:
+                    error = ast.Call(func=ast.Name(id=before[0].argval,ctx=ast.Load()), args=[ast.Constant(before[1].argval)],keywords=[])
+                    comparison = ast.Compare(left=ast.Constant(items[0].argval), ops=[operators[items[4].argval](),operators[items[7].argval]()], comparators=[ast.Name(id=items[1].argval,ctx=ast.Load()),ast.Constant(items[6].argval)])
+                    key = (items[0].positions.lineno, ast.dump(error))
+                    guards.setdefault(key, (error, []))[1].append(ast.UnaryOp(op=ast.Not(), operand=comparison))
+                break
+        for (_, error_key), (error, conditions) in guards.items():
+            indices = []
+            for index, statement in enumerate(node.body):
+                if isinstance(statement, (ast.If,ast.Raise)) and any(isinstance(part,ast.Raise) and part.exc is not None and ast.dump(part.exc) == error_key for part in ast.walk(statement)):
+                    indices.append(index)
+            if indices and indices == list(range(indices[0], indices[-1] + 1)):
+                test = conditions[0] if len(conditions) == 1 else ast.BoolOp(op=ast.Or(),values=conditions)
+                node.body[indices[0]:indices[-1]+1] = [ast.If(test=test,body=[ast.Raise(exc=error,cause=None)],orelse=[])]
+
+        if matches(original_name, expected):
+            changed = True
+            continue
+
+        # Try moving incorrectly protected trailing statements back after their try.
+        repaired = False
+        for index, statement in enumerate(list(node.body)):
+            if not isinstance(statement,ast.Try) or statement.orelse or statement.finalbody:
+                continue
+            base = copy.deepcopy(node.body)
+            body = statement.body
+            if body and isinstance(body[-1],ast.Return) and isinstance(body[-1].value,ast.Constant) and body[-1].value.value is None:
+                body = body[:-1]
+            for cut in range(1,len(body)):
+                for return_in_handlers in (False,True):
+                    node.body = copy.deepcopy(base)
+                    candidate = node.body[index]
+                    candidate.body = copy.deepcopy(body[:cut])
+                    if return_in_handlers:
+                        for handler in candidate.handlers:
+                            handler.body.append(ast.Return(value=ast.Constant(None)))
+                    node.body[index+1:index+1] = copy.deepcopy(body[cut:])
+                    if matches(original_name,expected):
+                        changed = repaired = True
+                        break
+                if repaired:
+                    break
+            if repaired:
+                break
+            node.body = base
+        if not repaired:
+            node.body = snapshot
+    return changed
+
+
 def _parse_recovered_source(
     source: str, original: types.CodeType | None = None
 ) -> tuple[ast.Module, types.CodeType, str, list[str]] | None:
@@ -919,6 +1039,8 @@ def _parse_recovered_source(
                 py_warnings.simplefilter("always", SyntaxWarning)
                 tree = ast.parse(candidate)
                 repaired = _repair_generated_ast(tree, original)
+                if original is not None:
+                    repaired |= _repair_verified_scope_shapes(tree, original)
                 tree = ast.fix_missing_locations(tree)
                 code = compile(tree, "<pycdc-roundtrip>", "exec", dont_inherit=True)
             warnings.extend(
