@@ -47,6 +47,24 @@ KIND_LABELS = {
     Kind.RESOURCE: "Resource",
 }
 COPYRIGHT = "Copyright (c) 2026 Nexaridev - Kestrel"
+
+
+def available_modes(entry):
+    modes = {'Hex / Bytes', 'Strings / Imports'}
+    if entry.container == 'dotnet-code':
+        modes.update({'C# source', 'CIL instructions'})
+    elif entry.content_type == 'image':
+        modes.add('Image preview')
+    elif entry.content_type == 'metadata':
+        modes.add('Metadata')
+    elif entry.kind not in (Kind.NATIVE, Kind.RESOURCE):
+        if entry.source is not None or entry.code is not None:
+            modes.add('Approx. Python')
+        if entry.code is not None:
+            modes.update({'Bytecode', 'Flow graph'})
+    return [mode for mode in MODES if mode in modes]
+
+
 BANNER = (
     "Recovered code is best-effort. Names and control flow may be inaccurate; "
     "compare with Bytecode before relying on it."
@@ -120,6 +138,8 @@ class MainWindow(QMainWindow):
         export_action.triggered.connect(self.export_selected_bytes)
         image_export = file_menu.addAction("Save image with cleaned metadata...")
         image_export.triggered.connect(self._export_clean_image)
+        self.metadata_action = file_menu.addAction('Edit metadata…')
+        self.metadata_action.triggered.connect(self._edit_metadata)
         file_menu.addSeparator()
         exit_action = file_menu.addAction("Exit Kestrel")
         exit_action.setShortcut(QKeySequence.Quit)
@@ -312,6 +332,9 @@ class MainWindow(QMainWindow):
         summary_button = QPushButton("File info")
         summary_button.clicked.connect(self._show_package_properties)
         brand_row.addWidget(summary_button)
+        metadata_button = QPushButton('Edit metadata…')
+        metadata_button.clicked.connect(self._edit_metadata)
+        brand_row.addWidget(metadata_button)
         brand_row.addStretch(1)
         self.package_summary = QLabel("STATIC INSPECTION  /  Ready")
         self.package_summary.setObjectName("packageSummary")
@@ -864,8 +887,13 @@ class MainWindow(QMainWindow):
         self.module_tabs.setCurrentIndex(index)
         self.module_tabs.blockSignals(False)
         self._refresh_tab_labels()
+        choices = available_modes(entry)
+        default_mode = 'C# source' if entry.container == 'dotnet-code' else 'Image preview' if entry.content_type == 'image' else 'Metadata' if entry.content_type == 'metadata' else choices[0]
+        preferred_mode = self.tab_modes.get(self._entry_key(entry), default_mode if entry.container == 'dotnet-code' or entry.content_type in ('image', 'metadata') else self.mode.currentText())
         self.mode.blockSignals(True)
-        self.mode.setCurrentText(self.tab_modes.get(self._entry_key(entry), "C# source" if entry.container == "dotnet-code" else "Image preview" if entry.content_type == "image" else "Metadata" if entry.content_type == "metadata" else self.mode.currentText()))
+        self.mode.clear()
+        self.mode.addItems(choices)
+        self.mode.setCurrentText(preferred_mode if preferred_mode in choices else default_mode)
         self.mode.blockSignals(False)
         self.workspace_stack.setCurrentIndex(1)
         self.current = entry
@@ -1034,6 +1062,23 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self,"Image export failed",str(exc))
             return
         self.status.setText("Saved a new PNG with original metadata removed. Only the new Description, if entered, is retained.")
+
+    def _edit_metadata(self):
+        from .metadata_editor import MetadataEditor
+        image = self.current if self.current and self.current.content_type == 'image' else None
+        if image is None and self.loaded_result and self.loaded_result.format.startswith('Image '):
+            image = next((e for e in self.entries if e.content_type == 'image'), None)
+        path = (image.origin_path or image.name) if image else str(self.loaded_result.path) if self.loaded_result else ''
+        if not path:
+            QMessageBox.information(self, 'Open a file', 'Open a PNG, JPEG, EXE or DLL first.')
+            return
+        try:
+            dialog = MetadataEditor(path, image.payload if image else None, self)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, 'Metadata unavailable', str(exc))
+            return
+        if dialog.exec() and dialog.saved_path:
+            self.status.setText(f'Saved edited metadata to {dialog.saved_path}.')
 
     def export_selected_bytes(self) -> None:
         if self.current is None or not self.current.payload:

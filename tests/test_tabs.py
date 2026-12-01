@@ -13,8 +13,8 @@ class TabTests(unittest.TestCase):
 
     def test_tabs_preserve_edits_modes_and_close_without_discarding(self):
         window = MainWindow()
-        a = ModuleEntry("first.py", Kind.USER_MODULE, "zip", source="x = 1")
-        b = ModuleEntry("second.py", Kind.USER_MODULE, "zip", source="y = 2")
+        a = ModuleEntry("first.py", Kind.USER_MODULE, "zip", source="x = 1", code=compile('x = 1', 'first.py', 'exec'))
+        b = ModuleEntry("second.py", Kind.USER_MODULE, "zip", source="y = 2", code=compile('y = 2', 'second.py', 'exec'))
         window.entries = [a, b]
         window.tree.set_entries(window.entries)
         for entry in (a, b):
@@ -59,13 +59,13 @@ class TabTests(unittest.TestCase):
 
     def test_flow_hides_generic_notice_and_preserves_errors(self):
         window = MainWindow()
-        entry = ModuleEntry('sample', Kind.USER_MODULE, 'archive')
+        entry = ModuleEntry('sample', Kind.USER_MODULE, 'archive', code=compile('x = 1', 'sample', 'exec'))
         window.cache[(*window._entry_key(entry), 'approx')] = ('fallback', ['Recovery warning'])
         window.show_module(entry)
         self.assertFalse(window.mode_note.isHidden())
         window.mode.setCurrentText('Flow graph')
         self.assertTrue(window.mode_note.isHidden())
-        self.assertIn('Graph unavailable', window.flow_view.note.text())
+        self.assertIn('blocks', window.flow_view.note.text())
         window.mode.setCurrentText('Approx. Python')
         self.assertFalse(window.mode_note.isHidden())
         self.assertEqual(window.mode_note.text(), 'Recovery warning')
@@ -76,6 +76,31 @@ class TabTests(unittest.TestCase):
         self.assertTrue(window.mode_note.isHidden())
         self.assertEqual(window.windowTitle(), 'Kestrel - Recovery Workbench')
         self.assertFalse(window.windowIcon().isNull())
+        window.close()
+
+    def test_modes_follow_entry_capabilities_and_restore_tabs(self):
+        from kestrel.ui.main_window import available_modes
+        image = ModuleEntry('a.png', Kind.RESOURCE, 'image', content_type='image')
+        metadata = ModuleEntry('Image metadata.json', Kind.RESOURCE, 'image', content_type='metadata')
+        native = ModuleEntry('a.dll', Kind.NATIVE, 'pe')
+        managed = ModuleEntry('Recovered C# / CIL', Kind.RESOURCE, 'dotnet-code')
+        python = ModuleEntry('a.py', Kind.USER_MODULE, 'zip', source='x = 1', code=compile('x = 1', 'a.py', 'exec'))
+        self.assertEqual(available_modes(image), ['Hex / Bytes', 'Strings / Imports', 'Image preview'])
+        self.assertEqual(available_modes(metadata), ['Hex / Bytes', 'Strings / Imports', 'Metadata'])
+        self.assertEqual(available_modes(native), ['Hex / Bytes', 'Strings / Imports'])
+        self.assertEqual(available_modes(managed), ['Hex / Bytes', 'Strings / Imports', 'C# source', 'CIL instructions'])
+        window = MainWindow()
+        window.cache[(*window._entry_key(python), 'approx')] = ('x = 1', [])
+        window.cache[(*window._entry_key(python), 'bytecode')] = ('bytecode', [])
+        window.show_module(python)
+        window.mode.setCurrentText('Bytecode')
+        window.show_module(image)
+        self.assertEqual(window.mode.currentText(), 'Image preview')
+        self.assertEqual(window.mode.count(), 3)
+        window.show_module(python)
+        self.assertEqual(window.mode.currentText(), 'Bytecode')
+        self.assertNotEqual(window.mode.findText('Flow graph'), -1)
+        self.assertEqual(window.mode.findText('Image preview'), -1)
         window.close()
 
     def test_resource_hex_fallback_is_never_labeled_decompiled(self):
