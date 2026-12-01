@@ -30,5 +30,59 @@ class ExplanationTests(unittest.TestCase):
 
     def test_call_result_does_not_claim_to_know_callable(self):
         lines = self.explain("x = function(10)")
-        self.assertTrue(any("function referenced by variable 'function'" in line for line in lines))
+        self.assertIn("Calls function with integer 10.",lines)
         self.assertIn("Sets variable 'x' to the call result.", lines)
+
+    def test_exception_handler_and_cleanup_are_explained(self):
+        code=compile("try:\n    work()\nexcept ValueError as error:\n    result = error\n", "sample", "exec")
+        graph=control_flow(code)
+        self.assertTrue(any('except ValueError as error' in block['label'] for block in graph['blocks']))
+        text='\n'.join(line for block in graph['blocks'] for line in block['explanation'])
+        self.assertIn('Checks whether the raised exception matches',text)
+        self.assertIn('restores the previous exception state',text)
+        self.assertIn('Re-raises the active exception',text)
+        self.assertFalse(any('Performs '+name in text for name in ('PUSH_EXC_INFO','CHECK_EXC_MATCH','COPY','POP_EXCEPT')))
+        self.assertTrue(all(edge.get('explanation') for edge in graph['edges']))
+
+    def test_no_operation_is_plain(self):
+        from types import SimpleNamespace
+        lines=explain_block([SimpleNamespace(opname='NOP',argval=None,arg=None)])
+        self.assertIn('Does nothing here',lines[0])
+
+    def test_swap_and_unpack_preserve_known_values(self):
+        from types import SimpleNamespace as I
+        lines=explain_block([I(opname='SWAP',argval=2,arg=2), I(opname='STORE_FAST',argval='p',arg=0), I(opname='STORE_FAST',argval='n',arg=1)], ['integer 10','integer 20'])
+        self.assertIn("Sets variable 'p' to integer 10.",lines)
+        self.assertIn("Sets variable 'n' to integer 20.",lines)
+        lines=explain_block([I(opname='UNPACK_SEQUENCE',argval=2,arg=2), I(opname='STORE_FAST',argval='n',arg=0), I(opname='STORE_FAST',argval='p',arg=1)], ['tuple (10, 20)'])
+        self.assertIn("Sets variable 'n' to constant 10.",lines)
+        self.assertIn("Sets variable 'p' to constant 20.",lines)
+
+    def test_loop_arrows_explain_body_and_exit(self):
+        code=compile("for item in values:\n    result = item", "sample", "exec")
+        graph=control_flow(code)
+        loop=next(b for b in graph['blocks'] if any(i['opname']=='FOR_ITER' for i in b['instructions']))
+        edges=[e for e in graph['edges'] if e['source']==loop['id']]
+        self.assertTrue(any('no loop items' in e['explanation'].lower() for e in edges))
+        self.assertTrue(any('loop body runs' in e['explanation'] for e in edges))
+
+    def test_main_call_is_short_and_readable(self):
+        lines=self.explain('main()')
+        self.assertIn('Calls main() with no arguments.',lines)
+        self.assertIn('Ignores the returned value.',lines)
+
+    def test_cleanup_pattern_is_summarized(self):
+        code=compile('try:\n    work()\nexcept ValueError:\n    recover()','sample','exec')
+        graph=control_flow(code)
+        cleanup=next(b for b in graph['blocks'] if [i['opname'] for i in b['instructions']]==['COPY','POP_EXCEPT','RERAISE'])
+        self.assertIn('Restores the previous exception state, then re-raises the active exception.',cleanup['explanation'])
+
+    def test_class_defaults_annotations_keyword_calls_and_subscription(self):
+        code=compile("class Config:\n    threads: int = 20\n    proxies: dict = field(default_factory=dict)\n    ua: str = UA_POOL[0]\n",'sample','exec',dont_inherit=True)
+        class_code=next(c for c in code.co_consts if hasattr(c,'co_code'))
+        graph=control_flow(class_code)
+        text='\n'.join(line for b in graph['blocks'] for line in b['explanation'])
+        self.assertIn("Annotates 'threads' with type 'int'.",text)
+        self.assertIn('default_factory=',text)
+        self.assertIn("item at integer 0 in variable 'UA_POOL'",text)
+        self.assertFalse(any('Performs '+name in text for name in ['SETUP_ANNOTATIONS','STORE_SUBSCR','BINARY_SUBSCR','KW_NAMES']))

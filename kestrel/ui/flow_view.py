@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt, QPointF, QRectF, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPainterPathStroker, QPen, QPolygonF
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QComboBox, QGraphicsView, QGraphicsScene, QGraphicsPathItem, QGraphicsItem,
     QPlainTextEdit, QFileDialog)
@@ -8,6 +8,22 @@ from ..core.flow import control_flow, scopes
 from ..core.flow_layout import layout_blocks
 from ..core.explain import explain_graph
 import textwrap
+
+
+class EdgeItem(QGraphicsPathItem):
+    def __init__(self,path,arrow):
+        super().__init__(path)
+        self.arrow=arrow
+        self.setFlag(QGraphicsItem.ItemIsSelectable)
+        self.setCursor(Qt.PointingHandCursor)
+
+    def shape(self):
+        stroker=QPainterPathStroker()
+        stroker.setWidth(14)
+        hit=stroker.createStroke(self.path())
+        polygon=QPainterPath()
+        polygon.addPolygon(self.arrow)
+        return hit.united(polygon)
 
 
 class Canvas(QGraphicsView):
@@ -54,13 +70,14 @@ class FlowView(QWidget):
         self.details.setReadOnly(True)
         self.details.setFont(QFont("Consolas", 10))
         self.details.setMaximumHeight(160)
-        self.details.setPlaceholderText("Select a block for its full instructions. Cards show compact previews.")
+        self.details.setPlaceholderText("Select a block for its instructions, or an arrow to explain the path.")
         layout.addWidget(self.details)
         self._scopes = []
         self._entry = None
         self._blocks = {}
         self._items = {}
         self._explanations = {}
+        self._edges = {}
 
     def set_entry(self, entry):
         if self._entry is entry:
@@ -79,6 +96,14 @@ class FlowView(QWidget):
         if not selected:
             return
         node = selected[0].data(0)
+        for card in self._items.values():
+            card.setPen(QPen(QColor("#426781"),1.5))
+        if isinstance(node,str) and node in self._edges:
+            edge=self._edges[node]
+            for endpoint in (edge['source'],edge['target']):
+                self._items[endpoint].setPen(QPen(QColor("#f5dc90"),3))
+            self.details.setPlainText(edge['explanation'])
+            return
         if node not in self._blocks:
             return
         self.details.setPlainText("PLAIN ENGLISH (local, best effort)\n" + "\n".join(self._explanations.get(node, [])) + "\n\nBYTECODE\n" + "\n".join(self._lines(self._blocks[node])))
@@ -122,6 +147,7 @@ class FlowView(QWidget):
         self.scene.clear()
         self._items = {}
         self._blocks = {}
+        self._edges = {}
         self.details.clear()
         if not self._scopes:
             self.note.setText("Graph unavailable: compatible Python bytecode is required. Hex and raw strings remain available.")
@@ -135,10 +161,10 @@ class FlowView(QWidget):
         if len(graph['blocks']) > 400:
             self.note.setText("Scope exceeds the 400-block display limit. Select a smaller function or export through the CLI.")
             return
-        self.note.setText(f"{len(graph['blocks'])} blocks · {len(graph['edges'])} edges | Scroll: zoom · drag: pan · select: full instructions | blue: branch · teal: next · amber: exception")
+        self.note.setText(f"{len(graph['blocks'])} blocks · {len(graph['edges'])} edges | Scroll: zoom · drag: pan · select: full instructions | red: exception · blue: branch · green: next · yellow: jump · purple: resume")
         positions = layout_blocks(graph)
         self._blocks = {block['id']: block for block in graph['blocks']}
-        self._explanations = explain_graph(code, graph)
+        self._explanations = {b['id']:b['explanation'] for b in graph['blocks']}
         for block in graph['blocks']:
             x, y = positions[block['id']]
             shape = QPainterPath()
@@ -152,7 +178,7 @@ class FlowView(QWidget):
             self.scene.addItem(card)
             self._items[block['id']] = card
             if self.presentation.currentIndex() == 0:
-                lines = [f"BLOCK {block['id']:04d} · explanation"]
+                lines = textwrap.wrap(block["label"], width=42)
                 for sentence in self._explanations[block['id']]:
                     lines.extend(textwrap.wrap(sentence, width=42))
             else:
@@ -181,13 +207,22 @@ class FlowView(QWidget):
                 lane = max(start.x(), end.x()) + 30 + index % 4 * 12
                 path.cubicTo(QPointF(lane, start.y()), QPointF(lane, end.y()), end)
                 arrow_points = [end, end + QPointF(10, -5), end + QPointF(10, 5)]
-            color = QColor({"exception": "#e7b96a", "branch": "#83aafa", "jump": "#83aafa"}.get(edge['kind'], "#65cabb"))
+            color = QColor({"exception": "#f07178", "branch": "#83aafa", "jump": "#e7c66a", "resume": "#c792ea"}.get(edge['kind'], "#69cc98"))
             pen = QPen(color, 2)
             if edge['kind'] == 'exception':
                 pen.setStyle(Qt.DashLine)
-            item = self.scene.addPath(path, pen)
-            item.setToolTip(f"{edge['source']} → {edge['target']}: {edge['kind']}")
+            item = EdgeItem(path,QPolygonF(arrow_points))
+            item.setPen(pen)
+            key=f"edge:{index}"
+            item.setData(0,key)
+            self._edges[key]=edge
+            self.scene.addItem(item)
+            item.setToolTip(edge['explanation'])
             item.setZValue(-1)
-            self.scene.addPolygon(QPolygonF(arrow_points), QPen(color), color)
+            from PySide6.QtWidgets import QGraphicsPolygonItem
+            arrow=QGraphicsPolygonItem(QPolygonF(arrow_points),item)
+            arrow.setPen(QPen(color))
+            arrow.setBrush(color)
+            arrow.setAcceptedMouseButtons(Qt.NoButton)
         self.scene.setSceneRect(self.scene.itemsBoundingRect().adjusted(-40, -40, 40, 40))
         self.readable()

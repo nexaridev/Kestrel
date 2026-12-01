@@ -2,9 +2,10 @@
 import dis
 
 
-def explain_block(instructions):
-    stack = []
+def explain_block(instructions, initial_stack=None, return_stack=False):
+    stack = list(initial_stack or [])
     lines = []
+    keyword_names = None
     def pop():
         return stack.pop() if stack else "a value carried into this block"
     def shorten(value):
@@ -12,9 +13,11 @@ def explain_block(instructions):
         return text if len(text) <= 80 else text[:77] + "…"
     for item in instructions:
         op, arg = item.opname, item.argval
-        if op in {"RESUME", "CACHE", "NOP", "EXTENDED_ARG", "COPY_FREE_VARS", "PRECALL", "PUSH_NULL"}:
+        if op in {"RESUME", "CACHE", "EXTENDED_ARG", "COPY_FREE_VARS", "PRECALL", "PUSH_NULL"}:
             continue
-        if op == "LOAD_CONST":
+        if op == "NOP":
+            lines.append("Does nothing here (NOP). Execution continues to the next instruction.")
+        elif op == "LOAD_CONST":
             label = {int:"integer", float:"number", str:"text", bool:"boolean", type(None):"None", tuple:"tuple"}.get(type(arg), "constant")
             stack.append("None" if arg is None else f"{label} {shorten(arg)}")
         elif op in {"LOAD_FAST", "LOAD_FAST_CHECK", "LOAD_NAME", "LOAD_GLOBAL", "LOAD_DEREF", "LOAD_CLASSDEREF"}:
@@ -25,6 +28,24 @@ def explain_block(instructions):
             lines.append(f"Deletes the binding for variable {arg!r}.")
         elif op in {"LOAD_ATTR", "LOAD_METHOD"}:
             stack.append(f"attribute {arg!r} of {pop()}")
+        elif op == "SETUP_ANNOTATIONS":
+            lines.append("Initializes storage for variable type annotations.")
+        elif op == "STORE_SUBSCR":
+            key, collection, value = pop(), pop(), pop()
+            if collection == "variable '__annotations__'" and key.startswith('text '):
+                import ast
+                name = ast.literal_eval(key[5:])
+                type_name = value[len('variable '):] if value.startswith('variable ') else value
+                lines.append(f"Annotates {name!r} with type {type_name}.")
+            else:
+                lines.append(f"Sets item {key} in {collection} to {value}.")
+        elif op == "BINARY_SUBSCR":
+            key, collection = pop(), pop()
+            value=f"item at {key} in {collection}"
+            stack.append(value)
+            lines.append(f"Reads {value}.")
+        elif op == "KW_NAMES":
+            keyword_names = arg if isinstance(arg,tuple) else ()
         elif op == "STORE_ATTR":
             obj, value = pop(), pop()
             lines.append(f"Sets attribute {arg!r} of {obj} to {value}.")
@@ -38,6 +59,54 @@ def explain_block(instructions):
         elif op.startswith("UNARY_"):
             value = pop()
             stack.append(f"{op[6:].lower()} of {value}"[:180])
+        elif op == "PUSH_EXC_INFO":
+            exception = pop() if stack else "the raised exception"
+            stack.extend(["the previous exception state", exception])
+            lines.append("Begins exception handling and saves the previous exception state.")
+        elif op == "CHECK_EXC_MATCH":
+            match_type = pop()
+            stack.append(f"exception match against {match_type}")
+            lines.append(f"Checks whether the raised exception matches {match_type} for this except handler.")
+        elif op == "POP_EXCEPT":
+            pop()
+            lines.append("Finishes exception handling and restores the previous exception state.")
+        elif op in {"COPY", "SWAP"}:
+            depth = item.arg or 1
+            while len(stack) < depth:
+                stack.insert(0, "a value carried into this block")
+            if op == "COPY":
+                value = stack[-depth]
+                stack.append(value)
+                lines.append(f"Copies {value} from stack position {depth} to the top.")
+            else:
+                first, other = stack[-1], stack[-depth]
+                stack[-1], stack[-depth] = other, first
+                lines.append(f"Swaps {first} with {other} at stack position {depth}.")
+        elif op == "UNPACK_SEQUENCE":
+            sequence = pop()
+            count = item.arg or 0
+            values = [f"item {index + 1} of {sequence}" for index in range(count)]
+            if sequence.startswith("tuple "):
+                import ast
+                try:
+                    literal = ast.literal_eval(sequence[6:])
+                    if isinstance(literal, tuple) and len(literal) == count:
+                        values = [f"constant {shorten(value)}" for value in literal]
+                except (ValueError, SyntaxError):
+                    pass
+            stack.extend(reversed(values))
+            lines.append(f"Unpacks {sequence} into {count} values, in order.")
+        elif op in {"BUILD_TUPLE", "BUILD_LIST", "BUILD_SET"}:
+            count = item.arg or 0
+            values = [pop() for _ in range(count)][::-1]
+            kind = op[6:].lower()
+            stack.append((f"{kind} containing " + (", ".join(values) if values else "no items"))[:180])
+            lines.append(f"Builds a {kind} from {count} values.")
+        elif op == "LIST_APPEND":
+            value = pop()
+            depth = item.arg or 1
+            collection = stack[-depth] if len(stack) >= depth else "the loop's result list"
+            lines.append(f"Appends {value} to {collection}.")
         elif op == "RETURN_CONST":
             lines.append(f"Returns {shorten(arg)}.")
         elif op == "RETURN_VALUE":
@@ -45,7 +114,12 @@ def explain_block(instructions):
         elif "JUMP" in op and ("IF" in op):
             condition = pop()
             test = "is not None" if "NOT_NONE" in op else "is None" if "NONE" in op else "is false" if "FALSE" in op else "is true"
-            lines.append(f"If {condition} {test}, jumps to offset {arg}.")
+            if condition.startswith("exception match against ") and ("FALSE" in op or "TRUE" in op):
+                match_type = condition[len("exception match against "):]
+                match = "does not match" if "FALSE" in op else "matches"
+                lines.append(f"If the raised exception {match} {match_type}, continues at offset {arg}.")
+            else:
+                lines.append(f"If {condition} {test}, jumps to offset {arg}.")
         elif op in {"JUMP_FORWARD", "JUMP_BACKWARD", "JUMP_BACKWARD_NO_INTERRUPT", "JUMP_ABSOLUTE"}:
             lines.append(f"Continues at offset {arg}.")
         elif op == "IMPORT_NAME":
@@ -53,8 +127,7 @@ def explain_block(instructions):
             lines.append(f"Imports module {arg!r}.")
             stack.append(f"imported module {arg!r}")
         elif op == "FOR_ITER":
-            stack.clear()
-            lines.append(f"Advances the iterator; jumps to offset {arg} when exhausted.")
+            lines.append(f"Gets the next item in the loop. When no items remain, exits to offset {arg}.")
         elif op == "GET_ITER":
             value = pop()
             stack.append(f"iterator over {value}")
@@ -63,21 +136,47 @@ def explain_block(instructions):
             if count is not None and len(stack) >= count + 1:
                 arguments = [pop() for _ in range(count)][::-1]
                 callable_name = pop()
-                if callable_name.startswith(("variable ", "attribute ")):
-                    lines.append(f"Calls the function referenced by {callable_name} with {count} argument value(s). The runtime target may differ.")
+                import ast
+                import re
+                display_name = None
+                if callable_name.startswith("variable "):
+                    display_name = ast.literal_eval(callable_name[len("variable "):])
                 else:
-                    lines.append("Calls a computed function; its runtime target is not known.")
+                    attribute = re.fullmatch(r"attribute (.+) of variable (.+)", callable_name)
+                    if attribute:
+                        display_name = str(ast.literal_eval(attribute[2])) + "." + str(ast.literal_eval(attribute[1]))
+                if display_name is not None:
+                    if count == 0:
+                        lines.append(f"Calls {display_name}() with no arguments.")
+                    else:
+                        if keyword_names and len(keyword_names) <= count:
+                            first_keyword = count - len(keyword_names)
+                            arguments = arguments[:first_keyword] + [f"{name}={value}" for name,value in zip(keyword_names,arguments[first_keyword:])]
+                        lines.append(f"Calls {display_name} with " + ", ".join(arguments) + ".")
+                else:
+                    lines.append("Calls a computed function whose runtime target is unknown.")
             else:
                 lines.append("Calls a function or method; inspect bytecode for the exact callable and arguments.")
                 stack.clear()
+            keyword_names = None
             stack.append("the call result")
         elif op == "POP_TOP":
-            lines.append(f"Discards {pop()}.")
+            value = pop()
+            lines.append("Ignores the returned value." if value == "the call result" else f"Discards {value}.")
         elif op == "YIELD_VALUE":
             lines.append(f"Yields {pop()} to the caller.")
             stack.clear()
-        elif op in {"RAISE_VARARGS", "RERAISE"}:
-            lines.append("Raises or re-raises an exception; inspect bytecode for its exact value.")
+        elif op == "RERAISE":
+            lines.append("Re-raises the active exception so outer exception handling can continue.")
+            stack.clear()
+        elif op == "RAISE_VARARGS":
+            if item.arg == 0:
+                lines.append("Re-raises the active exception.")
+            elif item.arg == 2:
+                cause, exception = pop(), pop()
+                lines.append(f"Raises {exception}, with {cause} as its explicit cause.")
+            else:
+                lines.append(f"Raises {pop()}.")
             stack.clear()
         elif op == "MAKE_FUNCTION":
             lines.append("Creates a function object; defaults and closure details are in the bytecode.")
@@ -86,11 +185,134 @@ def explain_block(instructions):
         else:
             lines.append(f"Performs {op}; its exact effect is not inferred here.")
             stack.clear()
-    if stack:
+    cleanup = [item.opname for item in instructions] == ["COPY", "POP_EXCEPT", "RERAISE"]
+    if cleanup:
+        lines = ["Restores the previous exception state, then re-raises the active exception."]
+    if stack and not cleanup:
         lines.append(f"Prepares {stack[-1]} for later instructions.")
-    return lines or ["Interpreter bookkeeping; no higher-level action inferred."]
+    lines = lines or ["Interpreter bookkeeping; no higher-level action inferred."]
+    return (lines, stack) if return_stack else lines
+
+
+def resolved_instructions(code):
+    for item in dis.get_instructions(code):
+        if item.opname == 'KW_NAMES' and item.arg is not None:
+            names = code.co_consts[item.arg]
+            item = item._replace(argval=names, argrepr=repr(names))
+        yield item
 
 
 def explain_graph(code, graph):
-    by_offset = {item.offset:item for item in dis.get_instructions(code)}
-    return {block['id']: explain_block([by_offset[i['offset']] for i in block['instructions']]) for block in graph['blocks']}
+    by_offset = {item.offset: item for item in resolved_instructions(code)}
+    blocks = graph['blocks']
+    if not blocks:
+        return {}
+    unknown = "a value carried into this block"
+    incoming = {blocks[0]['id']: []}
+    exceptions = getattr(dis.Bytecode(code), 'exception_entries', ())
+    for _ in range(32):
+        changed = False
+        for block in blocks:
+            node = block['id']
+            if node not in incoming:
+                continue
+            instructions = [by_offset[i['offset']] for i in block['instructions']]
+            _, outgoing = explain_block(instructions, incoming[node], True)
+            last = instructions[-1]
+            for edge in graph['edges']:
+                if edge['source'] != node:
+                    continue
+                state = list(outgoing)
+                if edge['kind'] == 'exception':
+                    entries = [entry for entry in exceptions if entry.target == edge['target'] and any(entry.start <= i.offset < entry.end for i in instructions)]
+                    depth = min((entry.depth for entry in entries), default=0)
+                    state = state[:depth] + [unknown] * max(0, depth-len(state))
+                    if any(entry.lasti for entry in entries):
+                        state.append('the saved instruction offset')
+                    state.append('the raised exception')
+                elif last.opname == 'FOR_ITER':
+                    if edge['kind'] == 'branch':
+                        state = state[:-1]
+                    else:
+                        state.append('the next loop item')
+                elif 'OR_POP' in last.opname:
+                    state = []
+                state = state[-64:]
+                previous = incoming.get(edge['target'])
+                if previous is None:
+                    merged = state
+                elif len(previous) != len(state):
+                    merged = [unknown] * max(len(previous),len(state))
+                else:
+                    merged = [a if a == b else unknown for a,b in zip(previous,state)]
+                if merged != previous:
+                    incoming[edge['target']] = merged
+                    changed = True
+        if not changed:
+            break
+    else:
+        incoming = {node:[unknown]*len(values) for node,values in incoming.items()}
+    return {block['id']:explain_block([by_offset[i['offset']] for i in block['instructions']],incoming.get(block['id'],[])) for block in blocks}
+
+
+def annotate_graph(code, graph):
+    explanations = explain_graph(code,graph)
+    by_id = {block['id']:block for block in graph['blocks']}
+    raw = {i.offset:i for i in resolved_instructions(code)}
+    for block in graph['blocks']:
+        block['explanation'] = explanations[block['id']]
+        names = [i['opname'] for i in block['instructions']]
+        title = 'Code'
+        if names == ['NOP']:
+            title = 'No operation'
+        elif 'CHECK_EXC_MATCH' in names:
+            index = names.index('CHECK_EXC_MATCH')
+            previous = raw[block['instructions'][index-1]['offset']] if index else None
+            exception_type = str(previous.argval) if previous and previous.opname in {'LOAD_GLOBAL','LOAD_NAME','LOAD_FAST','LOAD_DEREF'} else None
+            title = 'except ' + exception_type if exception_type else 'except type check'
+            alias = None
+            for edge in graph['edges']:
+                if edge['source']==block['id'] and edge['kind']=='fallthrough':
+                    successor=by_id[edge['target']]
+                    first=successor['instructions'][0]
+                    if first['opname'] in {'STORE_FAST','STORE_NAME','STORE_DEREF'}:
+                        alias=str(raw[first['offset']].argval)
+                    if exception_type:
+                        successor['label']='except '+exception_type+(' as '+alias if alias else '')+' | Block '+str(successor['id'])
+            if alias:
+                title += ' as '+alias
+        elif 'RERAISE' in names or 'POP_EXCEPT' in names:
+            title = 'Exception cleanup' if 'POP_EXCEPT' in names else 'Re-raise exception'
+        elif any(i['opname']=='STORE_NAME' and raw[i['offset']].argval=='__qualname__' for i in block['instructions']):
+            title = 'Class '+code.co_name+' defaults'
+        elif 'PUSH_EXC_INFO' in names:
+            title = 'Exception handling'
+        elif 'FOR_ITER' in names:
+            title = 'For loop'
+        elif any('JUMP' in name and 'IF' in name for name in names):
+            title = 'If condition'
+        elif any(name.startswith('RETURN') for name in names):
+            title = 'Return'
+        block.setdefault('label',title+' | Block '+str(block['id']))
+    for edge in graph['edges']:
+        block=by_id[edge['source']]
+        names=[i['opname'] for i in block['instructions']]
+        last=names[-1]
+        kind=edge['kind']
+        if kind=='exception':
+            meaning='An exception transfers control to this handler, which can implement except, finally or cleanup.'
+        elif last=='FOR_ITER':
+            meaning='No loop items remain, so execution exits the loop.' if kind=='branch' else 'Another loop item is available, so the loop body runs.'
+        elif 'CHECK_EXC_MATCH' in names:
+            matches=('FALSE' in last)==(kind=='fallthrough')
+            meaning='The exception matches this handler, so its body runs.' if matches else 'The exception does not match, so execution skips this handler.'
+        elif kind=='branch':
+            condition=next((line for line in reversed(block['explanation']) if line.startswith('If ')),'')
+            meaning='The conditional jump is taken. '+condition
+        elif kind=='jump':
+            meaning='Execution jumps directly to this destination. A backward jump can repeat a loop.'
+        elif kind=='resume':
+            meaning='Execution resumes here when the generator is continued.'
+        else:
+            meaning='The conditional jump is not taken, so execution continues here.' if 'JUMP' in last else 'Normal execution continues to the next block.'
+        edge['explanation']=f"Block {edge['source']} -> Block {edge['target']}. {meaning}"

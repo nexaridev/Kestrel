@@ -180,3 +180,9 @@ Use **Navigate → Annotate current module** to add a display name and comment. 
 Managed recovery now reads ILSpy's UTF-8 source/IL files instead of redirected console text, preserving Cyrillic and other Unicode characters on Windows. Previously saved output with replacement characters may need to be recovered again from the original assembly.
 
 Saved projects, annotations and reference search are implemented. Native C-like recovery still requires a native decompiler integration. Executable patching and no-rebuild changes to packaged Python applications are not implemented.
+
+### Exception and edge explanations
+
+Flow diagrams label recognizable handlers with titles such as `except ValueError as error | Block 20`. Exception cleanup, loop steps, NOPs, unpacking, list appends and class annotation storage have plain-English summaries. Incoming stack descriptions propagate across compatible control-flow edges. When paths disagree, the affected value remains unknown. These descriptions expose static operations and cannot supply runtime-only values.
+
+Click an arrow or its arrowhead to read its source, destination and condition and highlight its endpoint blocks. Red dashed edges represent exception transfers, blue edges conditional jumps, green edges continuation, yellow edges direct jumps and purple edges generator resumption. Exception transfers may represent `except`, `finally` or cleanup. Colors alone do not establish original Python syntax.

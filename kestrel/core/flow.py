@@ -57,7 +57,7 @@ def control_flow(code: types.CodeType) -> dict:
         for entry in exception_entries:
             if any(entry.start <= i["offset"] < entry.end for i in block["instructions"]) and entry.target in owner:
                 edge(block["id"], owner[entry.target], "exception")
-    from .explain import explain_block
-    for block in blocks:
-        block['explanation'] = explain_block([by_offset[item['offset']] for item in block['instructions']])
-    return {"blocks": blocks, "edges": edges}
+    from .explain import annotate_graph
+    graph = {"blocks": blocks, "edges": edges}
+    annotate_graph(code,graph)
+    return graph

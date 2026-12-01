@@ -106,3 +106,29 @@ class FlowTests(unittest.TestCase):
             view.save_svg(path)
             self.assertIn("<svg", path.read_text())
         view.close()
+
+    def test_arrow_click_shows_explanation_and_highlights_endpoints(self):
+        import os
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from kestrel.ui.flow_view import FlowView, EdgeItem
+        from kestrel.core.models import ModuleEntry,Kind
+        app=QApplication.instance() or QApplication([])
+        view=FlowView()
+        view.resize(1000,800)
+        code=compile('if flag:\n    value = 1\nelse:\n    value = 2', 'sample','exec')
+        view.set_entry(ModuleEntry('sample',Kind.USER_MODULE,'zip',code=code))
+        view.show()
+        app.processEvents()
+        view.fit()
+        edge=next(item for item in view.scene.items() if isinstance(item,EdgeItem))
+        point=view.canvas.mapFromScene(edge.path().pointAtPercent(.5))
+        QTest.mouseClick(view.canvas.viewport(),Qt.LeftButton,pos=point)
+        self.assertTrue(edge.isSelected())
+        self.assertIn('Block ',view.details.toPlainText())
+        self.assertIn('execution',view.details.toPlainText().lower())
+        selected=view._edges[edge.data(0)]
+        self.assertEqual(view._items[selected['source']].pen().widthF(),3)
+        view.close()
