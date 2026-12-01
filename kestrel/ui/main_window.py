@@ -10,7 +10,7 @@ from PySide6.QtCore import QEvent, QProcess, QSize, Qt, QThreadPool
 from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut, QTextCursor, QTextDocument, QImage, QPixmap
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
                                QLineEdit, QMainWindow, QMessageBox, QPushButton,
-                               QMenuBar, QScrollArea, QSizeGrip, QSplitter, QStackedWidget, QTabBar, QToolBar, QToolButton, QVBoxLayout, QWidget)
+                               QMenuBar, QScrollArea, QTabWidget, QSizeGrip, QSplitter, QStackedWidget, QTabBar, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 from ..core import pyc
 from ..core.analysis import AnalysisWorker, RenderTask
@@ -82,6 +82,8 @@ class MainWindow(QMainWindow):
         self._loading_editor = False
         self.tab_modes: dict[tuple[str, str], str] = {}
         self.bookmarks = {}
+        self.annotations = {}
+        self._pending_project = None
 
         self._create_actions()
         self._create_interface()
@@ -102,6 +104,8 @@ class MainWindow(QMainWindow):
         self.menus = QMenuBar()
         file_menu = self.menus.addMenu("&File")
         file_menu.addAction(self.open_action)
+        file_menu.addAction("Save analysis project...", self._save_project)
+        file_menu.addAction("Open analysis project...", self._open_project)
         file_menu.addSeparator()
         file_menu.addAction(self.save_action)
         file_menu.addAction(self.save_as_action)
@@ -122,6 +126,8 @@ class MainWindow(QMainWindow):
         scratchpad_action.triggered.connect(self._open_byte_scratchpad)
 
         navigate_menu = self.menus.addMenu("&Navigate")
+        navigate_menu.addAction("Annotate current module...", self._annotate_module)
+        navigate_menu.addAction("Find symbol / string references...", self._find_references)
         functions = navigate_menu.addAction("Python functions...")
         functions.setShortcut(QKeySequence("Ctrl+P"))
         functions.triggered.connect(self._show_functions)
@@ -320,7 +326,11 @@ class MainWindow(QMainWindow):
         self.welcome = Welcome(self.open_file)
         self.workspace_stack.addWidget(self.welcome)
         self.workspace_stack.addWidget(split)
-        layout.addWidget(self.workspace_stack, 1)
+        from .instructions import Instructions
+        self.main_tabs = QTabWidget()
+        self.main_tabs.addTab(self.workspace_stack, "Workbench")
+        self.main_tabs.addTab(Instructions(), "Instructions")
+        layout.addWidget(self.main_tabs, 1)
         self.banner.hide()
         layout.addLayout(footer)
         self.setCentralWidget(root)
@@ -336,6 +346,107 @@ class MainWindow(QMainWindow):
         self.find_escape = QShortcut(QKeySequence("Escape"), self.find_bar)
         self.find_escape.setContext(Qt.WidgetWithChildrenShortcut)
         self.find_escape.activated.connect(self._close_find)
+
+    def _save_project(self):
+        if not self.loaded_result:
+            return
+        from ..core.project import save
+        path, _ = QFileDialog.getSaveFileName(self, "Save analysis project", "analysis.kestrel.json", "Analysis project (*.kestrel.json)")
+        if not path:
+            return
+        def row(entry, **extra):
+            return dict(container=entry.container, name=entry.name, **extra)
+        state = {
+            "annotations": [dict(container=k[0], name=k[1], **v) for k,v in self.annotations.items()],
+            "bookmarks": [row(e, mode=m, scope=s) for e,m,s in self.bookmarks.values()],
+            "tabs": [row(self.module_tabs.tabData(i)) for i in range(self.module_tabs.count())],
+            "sources": [dict(container=k[0], name=k[1], text=v) for k,v in self.source_buffers.items()],
+        }
+        if Path(path).resolve() == Path(self.loaded_result.path).resolve():
+            QMessageBox.warning(self, "Choose another file", "Save the analysis project to a new path.")
+            return
+        try:
+            save(path,self.loaded_result.path,state)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Project save failed",str(exc))
+            return
+        self.status.setText("Analysis project saved with its input hash.")
+
+    def _open_project(self):
+        from ..core.project import load
+        path, _ = QFileDialog.getOpenFileName(self,"Open analysis project","","Analysis project (*.kestrel.json)")
+        if not path:
+            return
+        try:
+            data=load(path)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            QMessageBox.warning(self,"Project load failed",str(exc))
+            return
+        self.open_file(data['input'],data)
+
+    def _restore_project(self, document):
+        entries={self._entry_key(e):e for e in self.entries}
+        state=document['state']
+        for item in state.get('annotations',[]):
+            key=(item.get('container'),item.get('name'))
+            if key in entries:
+                self.annotations[key]={"alias":str(item.get('alias','')), "comment":str(item.get('comment',''))}
+        for item in state.get('sources',[]):
+            key=(item.get('container'),item.get('name'))
+            if key in entries and isinstance(item.get('text'),str):
+                self.source_buffers[key]=item['text']
+                self.unsaved_sources.add(key)
+        for item in state.get('bookmarks',[]):
+            key=(item.get('container'),item.get('name'))
+            mode=item.get('mode','Approx. Python')
+            scope=str(item.get('scope',''))
+            if key in entries and mode in MODES:
+                self.bookmarks[(*key,mode,scope)]=(entries[key],mode,scope)
+        for item in state.get('tabs',[]):
+            key=(item.get('container'),item.get('name'))
+            if key in entries:
+                self.show_module(entries[key])
+        self._refresh_tab_labels()
+
+    def _annotate_module(self):
+        if self.current is None:
+            return
+        from PySide6.QtWidgets import QInputDialog
+        key=self._entry_key(self.current)
+        old=self.annotations.get(key,{})
+        alias, accepted=QInputDialog.getText(self,"Analysis name","Display name",text=old.get('alias',self.current.name))
+        if not accepted:
+            return
+        comment, accepted=QInputDialog.getMultiLineText(self,"Analysis comment","Notes",old.get('comment',''))
+        if accepted:
+            self.annotations[key]={"alias":alias,"comment":comment}
+            self._refresh_tab_labels()
+            self.status.setText("Annotation updated. Save an analysis project to keep it.")
+
+    def _find_references(self):
+        import dis
+        from PySide6.QtWidgets import QInputDialog
+        from ..core.flow import scopes
+        from .navigator import Navigator
+        query, accepted=QInputDialog.getText(self,"Find references","Symbol or string text")
+        if not accepted or not query:
+            return
+        targets=[]
+        for entry in self.entries:
+            if entry.code is None:
+                continue
+            for name, code in scopes(entry.code):
+                for instruction in dis.get_instructions(code):
+                    if query in str(instruction.argval) and instruction.opname.startswith(('LOAD','IMPORT')):
+                        label=f"{entry.name} / {name} / {instruction.offset}: {instruction.opname} {str(instruction.argval)[:100]}"
+                        targets.append((label,(entry,"Flow graph",name)))
+                        if len(targets)>=2000:
+                            break
+                if len(targets)>=2000:
+                    break
+            if len(targets)>=2000:
+                break
+        Navigator("Static symbol / string references",targets,self._navigate_target,self).exec()
 
     def _navigate_target(self, target) -> None:
         entry, mode, scope = target
@@ -539,8 +650,9 @@ class MainWindow(QMainWindow):
             found = self.view.find(needle, flags)
         self.find_result.setText("Found" if found else "No match")
 
-    def open_file(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(
+    def open_file(self, path=None, project_data=None) -> None:
+        if path is None:
+            path, _ = QFileDialog.getOpenFileName(
             self, "Open Python package", "",
             "Python packages (*.exe *.bin *.pyz *.pyzw *.pex *.whl *.egg *.zip *.pyc *.dll);;All files (*)",
         )
@@ -566,6 +678,7 @@ class MainWindow(QMainWindow):
         self.module_tabs.blockSignals(False)
         self.tab_modes.clear()
         self.bookmarks.clear()
+        self.annotations.clear()
         self.loaded_result = None
         self.cache.clear()
         self.source_buffers.clear()
@@ -579,6 +692,7 @@ class MainWindow(QMainWindow):
         self.status.setText(f"Analyzing {path}...")
         self.meta.set_properties("Properties", [("File", path), ("Status", "Analyzing...")])
 
+        self._pending_project = project_data
         self.worker = AnalysisWorker(path)
         self.worker.progress.connect(self.status.setText)
         self.worker.done.connect(self._loaded)
@@ -586,6 +700,7 @@ class MainWindow(QMainWindow):
         self.worker.start()
 
     def _failed(self, message: str) -> None:
+        self._pending_project = None
         self.status.setText("Analysis failed")
         self.meta.set_properties("Analysis error", [
             ("File", self.worker.path if self.worker else "-"),
@@ -623,6 +738,9 @@ class MainWindow(QMainWindow):
         ])
         self.status.setText(f"Loaded {len(self.entries)} entries from {Path(result.path).name}.")
         self._prime_marshal()
+        if self._pending_project:
+            self._restore_project(self._pending_project)
+            self._pending_project = None
         if result.python_version == "Not applicable":
             self._show_package_properties()
 
@@ -676,7 +794,7 @@ class MainWindow(QMainWindow):
     def _refresh_tab_labels(self) -> None:
         for index in range(self.module_tabs.count()):
             entry = self.module_tabs.tabData(index)
-            label = entry.name.replace("\\", "/").rsplit("/", 1)[-1]
+            label = self.annotations.get(self._entry_key(entry),{}).get('alias') or entry.name.replace("\\", "/").rsplit("/", 1)[-1]
             if self._entry_key(entry) in self.unsaved_sources:
                 label += " •"
             self.module_tabs.setTabText(index, label)
@@ -735,6 +853,8 @@ class MainWindow(QMainWindow):
             ("Notes", entry.notes or "-"),
             ("Decompiler diagnostics", entry.diagnostics or "None"),
             ("Saved source", str(source_path) if source_path else "Not saved"),
+            ("Analysis name", self.annotations.get(self._entry_key(entry),{}).get("alias", "")),
+            ("Analysis comment", self.annotations.get(self._entry_key(entry),{}).get("comment", "")),
         ])
         self._rerender()
 

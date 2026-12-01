@@ -22,3 +22,5 @@ validation/
 tools/
 
 *.bin
+
+*.kestrel.json

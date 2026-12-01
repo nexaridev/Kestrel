@@ -170,3 +170,13 @@ The sandbox configuration and report parser have local tests. Actual guest execu
 Source repository: https://github.com/nexaridev/Kestrel
 
 The first remote Actions run was blocked before any job started by GitHub's account billing lock. Local development checks passed. The workflow remains configured for Windows and Linux and can be rerun once the account restriction is resolved.
+
+## Agent instructions and saved analysis
+
+The **Instructions** tab contains a copyable guide for MCP tools, CLI commands, evidence handling and verification. **File → Save analysis project** stores annotations, source buffers, open module tabs and bookmarks in UTF-8 JSON tied to the input SHA-256. **Open analysis project** checks the original file before restoring state. Projects refer to the original input location and require that file to remain available.
+
+Use **Navigate → Annotate current module** to add a display name and comment. **Find symbol / string references** searches LOAD/IMPORT operands across compatible Python scopes and jumps into the matching graph. These are lexical references, and dynamic call targets remain uncertain.
+
+Managed recovery now reads ILSpy's UTF-8 source/IL files instead of redirected console text, preserving Cyrillic and other Unicode characters on Windows. Previously saved output with replacement characters may need to be recovered again from the original assembly.
+
+Saved projects, annotations and reference search are implemented. Native C-like recovery still requires a native decompiler integration. Executable patching and no-rebuild changes to packaged Python applications are not implemented.
