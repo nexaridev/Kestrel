@@ -1,0 +1,994 @@
+from __future__ import annotations
+
+import importlib.util
+import os
+import re
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QEvent, QProcess, QSize, Qt, QThreadPool
+from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut, QTextCursor, QTextDocument, QImage, QPixmap
+from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
+                               QLineEdit, QMainWindow, QMessageBox, QPushButton,
+                               QMenuBar, QScrollArea, QSizeGrip, QSplitter, QStackedWidget, QTabBar, QToolBar, QToolButton, QVBoxLayout, QWidget)
+
+from ..core import pyc
+from ..core.analysis import AnalysisWorker, RenderTask
+from ..core.build import (
+    pyinstaller_arguments,
+    reserve_build_directory,
+    resolve_python_modules,
+    validate_sources,
+)
+from ..core.decompiler import ExternalDecompiler, output_is_incomplete
+from ..core.models import Kind, ModuleEntry, Status
+from .code_view import CodeView
+from .meta_panel import MetaPanel
+from .module_tree import ModuleTree
+from .welcome import Welcome
+from .flow_view import FlowView
+
+MODES = ["Approx. Python", "Bytecode", "Flow graph", "Hex / Bytes", "Strings / Imports", "Image preview", "C# source", "CIL instructions"]
+MODE_KEYS = {
+    "Image preview": "image", "C# source": "csharp", "CIL instructions": "cil",
+    "Hex / Bytes": "hex",
+    "Flow graph": "graph",
+    "Approx. Python": "approx",
+    "Bytecode": "bytecode",
+    "Strings / Imports": "strings",
+}
+KIND_LABELS = {
+    Kind.ENTRYPOINT: "Application script",
+    Kind.USER_MODULE: "Project module",
+    Kind.THIRD_PARTY: "Third-party package",
+    Kind.STDLIB: "Python standard library",
+    Kind.NATIVE: "Native extension",
+    Kind.RESOURCE: "Resource",
+}
+COPYRIGHT = "Copyright (c) 2026 Nexaridev - Kestrel"
+BANNER = (
+    "Recovered code is best-effort. Names and control flow may be inaccurate; "
+    "compare with Bytecode before relying on it."
+)
+
+
+class MainWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowFlag(Qt.FramelessWindowHint, True)
+        self.setWindowTitle("Kestrel - Python Recovery Workbench")
+        self.resize(1480, 900)
+        self.setMinimumSize(1080, 640)
+        self.icon_path = Path(__file__).parent / "assets" / "kestrel.svg"
+        if self.icon_path.is_file():
+            self.setWindowIcon(QIcon(str(self.icon_path)))
+        self.decompiler = ExternalDecompiler()
+        self.pool = QThreadPool.globalInstance()
+        self.loaded_result = None
+        self.entries: list[ModuleEntry] = []
+        self.current: ModuleEntry | None = None
+        self.cache: dict[tuple[str, str, str], tuple[str, list[str]]] = {}
+        self.worker: AnalysisWorker | None = None
+        self.build_process: QProcess | None = None
+        self.active_build_source: Path | None = None
+        self.active_build_inputs: list[Path] = []
+        self.active_build_directory: Path | None = None
+        self.active_build_name = ""
+        self.build_output = ""
+        self.source_buffers: dict[tuple[str, str], str] = {}
+        self.saved_sources: dict[tuple[str, str], Path] = {}
+        self.unsaved_sources: set[tuple[str, str]] = set()
+        self.editable_entries: set[tuple[str, str]] = set()
+        self._loading_editor = False
+        self.tab_modes: dict[tuple[str, str], str] = {}
+        self.bookmarks = {}
+
+        self._create_actions()
+        self._create_interface()
+        self._connect_actions()
+        self._sync_decompiler_note()
+        self._set_global_properties()
+
+    def _create_actions(self) -> None:
+        self.open_action = QAction("Open package...", self)
+        self.open_action.setShortcut(QKeySequence.Open)
+        self.save_action = QAction("Save Python", self)
+        self.save_action.setShortcut(QKeySequence.Save)
+        self.save_as_action = QAction("Save Python As...", self)
+        self.save_as_action.setShortcut(QKeySequence("Ctrl+Shift+S"))
+        self.build_action = QAction("Build saved Python...", self)
+        self.find_action = QAction("Find...", self)
+
+        self.menus = QMenuBar()
+        file_menu = self.menus.addMenu("&File")
+        file_menu.addAction(self.open_action)
+        file_menu.addSeparator()
+        file_menu.addAction(self.save_action)
+        file_menu.addAction(self.save_as_action)
+        file_menu.addAction(self.build_action)
+        file_menu.addSeparator()
+        export_action = file_menu.addAction("Export selected bytes...")
+        export_action.triggered.connect(self.export_selected_bytes)
+        file_menu.addSeparator()
+        exit_action = file_menu.addAction("Exit Kestrel")
+        exit_action.setShortcut(QKeySequence.Quit)
+        exit_action.triggered.connect(self.close)
+        window_menu = self.menus.addMenu("&Window")
+        window_menu.addAction("Minimize", self.showMinimized)
+        window_menu.addAction("Maximize / Restore", self._toggle_maximized)
+        edit_menu = self.menus.addMenu("&Edit")
+        edit_menu.addAction(self.find_action)
+        scratchpad_action = edit_menu.addAction("Byte Scratchpad...")
+        scratchpad_action.triggered.connect(self._open_byte_scratchpad)
+
+        navigate_menu = self.menus.addMenu("&Navigate")
+        functions = navigate_menu.addAction("Python functions...")
+        functions.setShortcut(QKeySequence("Ctrl+P"))
+        functions.triggered.connect(self._show_functions)
+        bookmark = navigate_menu.addAction("Toggle bookmark")
+        bookmark.setShortcut(QKeySequence("F2"))
+        bookmark.triggered.connect(self._toggle_bookmark)
+        bookmarks = navigate_menu.addAction("Bookmarks...")
+        bookmarks.setShortcut(QKeySequence("Ctrl+B"))
+        bookmarks.triggered.connect(self._show_bookmarks)
+        help_menu = self.menus.addMenu("&Help")
+        about = help_menu.addAction("About Kestrel")
+        about.triggered.connect(self._about_kestrel)
+
+        self.topbar = QWidget()
+        self.topbar.setObjectName("topbar")
+        top = QHBoxLayout(self.topbar)
+        top.setContentsMargins(10, 0, 0, 0)
+        top.setSpacing(4)
+        mark = QToolButton()
+        mark.setIcon(QIcon(str(self.icon_path)))
+        mark.setIconSize(QSize(22, 22))
+        mark.setToolTip("Kestrel home")
+        mark.clicked.connect(lambda: self.workspace_stack.setCurrentIndex(0))
+        top.addWidget(mark)
+        for label, index, tip in [("‹", 0, "Home"), ("›", 1, "Workspace")]:
+            navigation = QPushButton(label)
+            navigation.setObjectName("windowControl")
+            navigation.setFixedSize(30, 30)
+            navigation.setToolTip(tip)
+            navigation.clicked.connect(lambda checked=False, target=index: self.workspace_stack.setCurrentIndex(target))
+            top.addWidget(navigation)
+        top.addWidget(self.menus)
+        self.window_caption = QLabel("KESTREL  /  Python inspection")
+        self.window_caption.setObjectName("windowCaption")
+        self.window_caption.setAttribute(Qt.WA_TransparentForMouseEvents)
+        top.addStretch(1)
+        top.addWidget(self.window_caption)
+        top.addStretch(1)
+        for label, callback, tooltip in [("—", self.showMinimized, "Minimize"),
+                                          ("□", self._toggle_maximized, "Maximize / restore"),
+                                          ("×", self.close, "Close")]:
+            button = QPushButton(label)
+            button.setObjectName("closeWindow" if tooltip == "Close" else "windowControl")
+            button.setFixedSize(44, 34)
+            button.setToolTip(tooltip)
+            button.clicked.connect(callback)
+            top.addWidget(button)
+        self.topbar.installEventFilter(self)
+        self.setMenuWidget(self.topbar)
+        self.save_action.setEnabled(False)
+        self.save_as_action.setEnabled(False)
+        self.build_action.setEnabled(False)
+
+    def _create_interface(self) -> None:
+        self.banner = QLabel(BANNER)
+        self.banner.setObjectName("warning")
+        self.banner.setWordWrap(True)
+
+        self.status = QLabel("Ready to explore a Python package.")
+        self.status.setObjectName("status")
+
+        self.tree = ModuleTree(self.show_module)
+        self.view = CodeView()
+        self.view.setObjectName("codeView")
+        self.view.textChanged.connect(self._editor_changed)
+        self.meta = MetaPanel()
+
+        center = QWidget()
+        center_layout = QVBoxLayout(center)
+        center_layout.setContentsMargins(12, 10, 12, 8)
+        center_layout.setSpacing(8)
+
+        self.module_tabs = QTabBar()
+        self.module_tabs.setObjectName("moduleTabs")
+        self.module_tabs.setDocumentMode(True)
+        self.module_tabs.setTabsClosable(True)
+        self.module_tabs.setMovable(True)
+        self.module_tabs.setExpanding(False)
+        self.module_tabs.setUsesScrollButtons(True)
+        self.module_tabs.setElideMode(Qt.ElideMiddle)
+        self.module_tabs.currentChanged.connect(self._activate_tab)
+        self.module_tabs.tabCloseRequested.connect(self._close_tab)
+        center_layout.addWidget(self.module_tabs)
+
+        self.editor_title = QLabel("No module selected")
+        self.editor_title.setObjectName("editorTitle")
+        self.mode = QComboBox()
+        self.mode.addItems(MODES)
+        self.mode.currentIndexChanged.connect(self._rerender)
+        self.mode_note = QLabel()
+        self.mode_note.setObjectName("modeNote")
+        self.mode_note.setWordWrap(True)
+
+        self.find_bar = QWidget()
+        find_layout = QHBoxLayout(self.find_bar)
+        find_layout.setContentsMargins(0, 0, 0, 0)
+        self.find_input = QLineEdit()
+        self.find_input.setPlaceholderText("Find in current view...")
+        self.find_result = QLabel()
+        self.find_previous = QPushButton("Previous")
+        self.find_next = QPushButton("Next")
+        self.find_close = QPushButton("Close")
+        find_layout.addWidget(self.find_input, 1)
+        find_layout.addWidget(self.find_result)
+        find_layout.addWidget(self.find_previous)
+        find_layout.addWidget(self.find_next)
+        find_layout.addWidget(self.find_close)
+        self.find_bar.hide()
+
+        editor_header = QHBoxLayout()
+        editor_header.setSpacing(10)
+        editor_header.addWidget(self.editor_title, 1)
+        mode_label = QLabel("VIEW")
+        mode_label.setObjectName("subtle")
+        editor_header.addWidget(mode_label)
+        self.mode.setMinimumWidth(190)
+        editor_header.addWidget(self.mode)
+        center_layout.addLayout(editor_header)
+        center_layout.addWidget(self.mode_note)
+        center_layout.addWidget(self.find_bar)
+        self.editor_stack = QStackedWidget()
+        self.editor_stack.addWidget(self.view)
+        self.flow_view = FlowView()
+        self.flow_view.block_picked.connect(lambda offset: self.status.setText(f"Selected bytecode block at offset {offset}. Switch to Bytecode for its instructions."))
+        self.editor_stack.addWidget(self.flow_view)
+        self.image_label = QLabel("Select a supported image resource.")
+        self.image_label.setAlignment(Qt.AlignCenter)
+        self.image_scroll = QScrollArea()
+        self.image_scroll.setWidgetResizable(True)
+        self.image_scroll.setWidget(self.image_label)
+        self.editor_stack.addWidget(self.image_scroll)
+        center_layout.addWidget(self.editor_stack, 1)
+
+        split = QSplitter(Qt.Horizontal)
+        split.addWidget(self.tree)
+        split.addWidget(center)
+        split.addWidget(self.meta)
+        split.setChildrenCollapsible(False)
+        split.setSizes([260, 850, 370])
+        split.setStretchFactor(1, 1)
+        self.tree.setMinimumWidth(210)
+        self.meta.setMinimumWidth(250)
+
+        brand = QLabel("KESTREL")
+        brand.setObjectName("brand")
+        brand_tag = QLabel("PYTHON RECOVERY WORKBENCH")
+        brand_tag.setObjectName("brandTag")
+        brand_row = QHBoxLayout()
+        brand_row.setContentsMargins(12, 4, 12, 0)
+        brand_row.setSpacing(12)
+        if self.icon_path.is_file():
+            icon_label = QLabel()
+            icon_label.setPixmap(QIcon(str(self.icon_path)).pixmap(30, 30))
+            brand_row.addWidget(icon_label)
+        brand_row.addWidget(brand)
+        brand_row.addWidget(brand_tag)
+        for action in (self.open_action, self.save_action, self.build_action):
+            button = QToolButton()
+            button.setDefaultAction(action)
+            brand_row.addWidget(button)
+        summary_button = QPushButton("File info")
+        summary_button.clicked.connect(self._show_package_properties)
+        brand_row.addWidget(summary_button)
+        brand_row.addStretch(1)
+        self.package_summary = QLabel("STATIC INSPECTION  /  Ready")
+        self.package_summary.setObjectName("packageSummary")
+        brand_row.addWidget(self.package_summary)
+        self.brand_strip = QWidget()
+        self.brand_strip.setObjectName("brandStrip")
+        self.brand_strip.setLayout(brand_row)
+        self.brand_strip.installEventFilter(self)
+        for label in self.brand_strip.findChildren(QLabel):
+            label.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.brand_strip.setToolTip("Drag to move В· double-click to maximize or restore")
+
+        footer = QHBoxLayout()
+        footer.addWidget(self.status, 1)
+        copyright_label = QLabel(COPYRIGHT)
+        copyright_label.setObjectName("subtle")
+        footer.addWidget(copyright_label)
+        footer.addWidget(QSizeGrip(self))
+        footer.setContentsMargins(8, 0, 12, 4)
+
+        root = QWidget()
+        layout = QVBoxLayout(root)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        layout.addWidget(self.brand_strip)
+        layout.addWidget(self.banner)
+        self.workspace_stack = QStackedWidget()
+        self.welcome = Welcome(self.open_file)
+        self.workspace_stack.addWidget(self.welcome)
+        self.workspace_stack.addWidget(split)
+        layout.addWidget(self.workspace_stack, 1)
+        self.banner.hide()
+        layout.addLayout(footer)
+        self.setCentralWidget(root)
+
+        self.close_tab_shortcut = QShortcut(QKeySequence("Ctrl+W"), self)
+        self.close_tab_shortcut.activated.connect(lambda: self._close_tab(self.module_tabs.currentIndex()) if self.module_tabs.currentIndex() >= 0 else None)
+        self.next_tab_shortcut = QShortcut(QKeySequence("Ctrl+Tab"), self)
+        self.next_tab_shortcut.activated.connect(lambda: self._step_tab(1))
+        self.previous_tab_shortcut = QShortcut(QKeySequence("Ctrl+Shift+Tab"), self)
+        self.previous_tab_shortcut.activated.connect(lambda: self._step_tab(-1))
+        self.find_shortcut = QShortcut(QKeySequence.Find, self)
+        self.find_shortcut.activated.connect(self._open_find)
+        self.find_escape = QShortcut(QKeySequence("Escape"), self.find_bar)
+        self.find_escape.setContext(Qt.WidgetWithChildrenShortcut)
+        self.find_escape.activated.connect(self._close_find)
+
+    def _navigate_target(self, target) -> None:
+        entry, mode, scope = target
+        self.show_module(entry)
+        self.mode.setCurrentText(mode)
+        if mode == "Flow graph" and scope:
+            index = self.flow_view.selector.findText(scope)
+            if index >= 0:
+                self.flow_view.selector.setCurrentIndex(index)
+
+    def _show_functions(self) -> None:
+        from ..core.flow import scopes
+        from .navigator import Navigator
+        targets = []
+        for entry in self.entries:
+            if entry.code is not None:
+                for name, code in scopes(entry.code):
+                    targets.append((f"{entry.name} / {name}", (entry, "Flow graph", name)))
+        Navigator("Python function navigator", targets, self._navigate_target, self).exec()
+
+    def _toggle_bookmark(self) -> None:
+        if self.current is None:
+            return
+        scope = self.flow_view.selector.currentText() if self.mode.currentText() == "Flow graph" else ""
+        key = (*self._entry_key(self.current), self.mode.currentText(), scope)
+        if key in self.bookmarks:
+            del self.bookmarks[key]
+            self.status.setText("Bookmark removed.")
+        else:
+            self.bookmarks[key] = (self.current, self.mode.currentText(), scope)
+            self.status.setText("Bookmarked the current module and view. Open bookmarks with Ctrl+B.")
+
+    def _show_bookmarks(self) -> None:
+        from .navigator import Navigator
+        targets = [(f"{entry.name} / {mode} / {scope}", target)
+                   for target in self.bookmarks.values() for entry, mode, scope in [target]]
+        Navigator("Workspace bookmarks", targets, self._navigate_target, self).exec()
+
+    def _about_kestrel(self) -> None:
+        from .. import __version__
+        from ..core.managed import backend
+        QMessageBox.information(self, "About Kestrel", (
+            f"Kestrel {__version__}\nStatic analysis and recovery workbench\n\n"
+            f"Python {sys.version.split()[0]}\n"
+            f"Python decompiler: {self.decompiler.path or 'Unavailable'}\n"
+            f"Managed decompiler: {backend() or 'Unavailable'}\n\n{COPYRIGHT}"
+        ))
+
+    def _toggle_maximized(self) -> None:
+        self.showNormal() if self.isMaximized() else self.showMaximized()
+
+    def eventFilter(self, watched, event):
+        if watched in (getattr(self, "brand_strip", None), getattr(self, "topbar", None)):
+            if event.type() == QEvent.MouseButtonDblClick and event.button() == Qt.LeftButton:
+                self._toggle_maximized()
+                return True
+            if event.type() == QEvent.MouseButtonPress and event.button() == Qt.LeftButton:
+                handle = self.windowHandle()
+                if handle:
+                    handle.startSystemMove()
+                return True
+        return super().eventFilter(watched, event)
+
+    def _connect_actions(self) -> None:
+        self.open_action.triggered.connect(lambda: self.open_file())
+        self.save_action.triggered.connect(lambda: self.save_python())
+        self.save_as_action.triggered.connect(lambda: self.save_python(save_as=True))
+        self.build_action.triggered.connect(lambda: self.build_saved_python())
+        self.find_action.triggered.connect(lambda: self._open_find())
+        self.find_input.returnPressed.connect(self._find_text)
+        self.find_input.textChanged.connect(lambda: self.find_result.clear())
+        self.find_previous.clicked.connect(lambda: self._find_text(backward=True))
+        self.find_next.clicked.connect(self._find_text)
+        self.find_close.clicked.connect(self._close_find)
+
+    def _set_global_properties(self) -> None:
+        self.meta.set_properties("Properties", [
+            ("Application", "Kestrel"),
+            ("Purpose", "Python package explorer"),
+            ("Status", "No executable loaded"),
+        ])
+
+    def _entry_key(self, entry: ModuleEntry) -> tuple[str, str]:
+        return entry.container, entry.name
+
+    def _can_edit(self, entry: ModuleEntry | None = None) -> bool:
+        entry = entry or self.current
+        return bool(
+            entry
+            and MODE_KEYS[self.mode.currentText()] == "approx"
+            and entry.kind not in (Kind.NATIVE, Kind.RESOURCE)
+            and self._entry_key(entry) in self.editable_entries
+        )
+
+    def _set_editor_text(self, text: str, editable: bool) -> None:
+        self._loading_editor = True
+        self.view.setReadOnly(not editable)
+        self.view.setPlainText(text)
+        self.view.document().setModified(
+            bool(self.current and self._entry_key(self.current) in self.unsaved_sources)
+        )
+        self._loading_editor = False
+        if self.current:
+            suffix = "  -  unsaved" if self._entry_key(self.current) in self.unsaved_sources else ""
+            self.editor_title.setText(f"{self.current.name}{suffix}")
+        self._update_actions()
+
+    def _editor_changed(self) -> None:
+        if self._loading_editor or not self.current or not self._can_edit():
+            return
+        key = self._entry_key(self.current)
+        self.source_buffers[key] = self.view.toPlainText()
+        self.unsaved_sources.add(key)
+        self._refresh_tab_labels()
+        self.editor_title.setText(f"{self.current.name}  -  unsaved")
+        self.status.setText("Unsaved Python edits are held in memory; the input executable is unchanged.")
+        self._update_actions()
+
+    def _update_actions(self) -> None:
+        editable = self._can_edit()
+        self.save_action.setEnabled(editable)
+        self.save_as_action.setEnabled(editable)
+        self.build_action.setEnabled(editable and self.build_process is None)
+        self.build_action.setToolTip(
+            "Build a new executable from saved Python source."
+            if editable else "Build unavailable: select original source or a reliable reconstruction in Approx. Python. Bytecode fallback is inspection-only."
+        )
+
+    def _open_find(self) -> None:
+        self.workspace_stack.setCurrentIndex(1)
+        selected = self.view.textCursor().selectedText()
+        if selected and "\u2029" not in selected:
+            self.find_input.setText(selected)
+        self.find_bar.show()
+        self.find_input.setFocus()
+        self.find_input.selectAll()
+
+    def _close_find(self) -> None:
+        if self.find_bar.isVisible():
+            self.find_bar.hide()
+            self.view.setFocus()
+
+    def _find_text(self, backward: bool = False) -> None:
+        needle = self.find_input.text()
+        if not needle:
+            self.find_result.clear()
+            return
+        flags = QTextDocument.FindBackward if backward else QTextDocument.FindFlags()
+        found = self.view.find(needle, flags)
+        if not found:
+            cursor = self.view.textCursor()
+            cursor.movePosition(QTextCursor.End if backward else QTextCursor.Start)
+            self.view.setTextCursor(cursor)
+            found = self.view.find(needle, flags)
+        self.find_result.setText("Found" if found else "No match")
+
+    def open_file(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Open Python package", "",
+            "Python packages (*.exe *.bin *.pyz *.pyzw *.pex *.whl *.egg *.zip *.pyc *.dll);;All files (*)",
+        )
+        if not path:
+            return
+        if self.worker and self.worker.isRunning():
+            self.status.setText("Please wait for the current package analysis to finish.")
+            return
+        if self.unsaved_sources:
+            answer = QMessageBox.question(
+                self, "Unsaved Python edits",
+                "Opening another executable will discard unsaved recovered-source edits. Continue?",
+                QMessageBox.Yes | QMessageBox.Cancel,
+                QMessageBox.Cancel,
+            )
+            if answer != QMessageBox.Yes:
+                return
+        self.workspace_stack.setCurrentIndex(1)
+        self.banner.show()
+        self.module_tabs.blockSignals(True)
+        while self.module_tabs.count():
+            self.module_tabs.removeTab(0)
+        self.module_tabs.blockSignals(False)
+        self.tab_modes.clear()
+        self.bookmarks.clear()
+        self.loaded_result = None
+        self.cache.clear()
+        self.source_buffers.clear()
+        self.saved_sources.clear()
+        self.unsaved_sources.clear()
+        self.editable_entries.clear()
+        self.current = None
+        self._set_editor_text("", editable=False)
+        self.entries = []
+        self.tree.set_entries([])
+        self.status.setText(f"Analyzing {path}...")
+        self.meta.set_properties("Properties", [("File", path), ("Status", "Analyzing...")])
+
+        self.worker = AnalysisWorker(path)
+        self.worker.progress.connect(self.status.setText)
+        self.worker.done.connect(self._loaded)
+        self.worker.failed.connect(self._failed)
+        self.worker.start()
+
+    def _failed(self, message: str) -> None:
+        self.status.setText("Analysis failed")
+        self.meta.set_properties("Analysis error", [
+            ("File", self.worker.path if self.worker else "-"),
+            ("Error", message),
+        ])
+
+    def _loaded(self, result) -> None:
+        self.loaded_result = result
+        self.entries = result.entries
+        runtime = f"Python {result.python_version}" if result.python_version != "Not applicable" else result.properties.get("Architecture", "PE")
+        self.package_summary.setText(f"{result.format}  /  {runtime}  /  {len(result.entries)} entries")
+        self.package_summary.setToolTip(result.version_evidence)
+        size = os.path.getsize(result.path)
+        counts = {kind: sum(entry.kind is kind for entry in self.entries) for kind in Kind}
+        self.tree.set_entries(self.entries)
+        warnings = "\n".join(result.warnings) if result.warnings else "None"
+        self.meta.set_properties("Package", [
+            ("Path", result.path),
+            ("File size", f"{size:,} bytes"),
+            ("Package format", result.format),
+            ("Detected Python", result.python_version),
+            ("Detection evidence", result.version_evidence),
+            ("PyInstaller Python version", str(result.pyver) if result.pyver else "Not specified"),
+            ("PYZ magic", self._pyz_magic() or "-"),
+            ("Local interpreter", pyc.describe_magic(pyc.LOCAL_MAGIC)),
+            ("Total entries", str(len(self.entries))),
+            ("Application scripts", str(counts[Kind.ENTRYPOINT])),
+            ("Project modules", str(counts[Kind.USER_MODULE])),
+            ("Third-party packages", str(counts[Kind.THIRD_PARTY])),
+            ("Standard library", str(counts[Kind.STDLIB])),
+            ("Native extensions", str(counts[Kind.NATIVE])),
+            ("Resources", str(counts[Kind.RESOURCE])),
+            ("Warnings", warnings),
+            *result.properties.items(),
+        ])
+        self.status.setText(f"Loaded {len(self.entries)} entries from {Path(result.path).name}.")
+        self._prime_marshal()
+        if result.python_version == "Not applicable":
+            self._show_package_properties()
+
+    def _show_package_properties(self) -> None:
+        result = self.loaded_result
+        if result is None:
+            self._set_global_properties()
+            return
+        self.meta.set_properties("File inspection", [
+            ("Path", result.path), ("Format", result.format),
+            ("Python version", result.python_version),
+            ("Version evidence", result.version_evidence),
+            ("Entries", str(len(result.entries))),
+            *result.properties.items(),
+            ("Warnings", "\n".join(result.warnings) or "None"),
+            ("Mode", "Static inspection; input bytes are not modified"),
+        ])
+
+    def _pyz_magic(self) -> str:
+        for entry in self.entries:
+            if entry.pyc_magic:
+                return entry.pyc_magic.hex()
+        return ""
+
+    def _prime_marshal(self) -> None:
+        for entry in self.entries:
+            if entry.kind in (Kind.NATIVE, Kind.RESOURCE):
+                continue
+            cookie_mismatch = (entry.python_version != "Unknown"
+                               and entry.python_version != f"{sys.version_info.major}.{sys.version_info.minor}")
+            if entry.source is None and (cookie_mismatch or (entry.pyc_magic and entry.pyc_magic != pyc.LOCAL_MAGIC)):
+                entry.status = Status.BYTECODE_ONLY
+                entry.notes = (f"Detected Python {entry.python_version}; local interpreter is "
+                               f"{sys.version_info.major}.{sys.version_info.minor}. "
+                               "Bytecode was not loaded with an incompatible interpreter. Strings and hex remain available.")
+                continue
+            try:
+                if entry.source is not None:
+                    entry.code = compile(entry.source, entry.name, "exec", dont_inherit=True)
+                else:
+                    entry.code = pyc.load_code(entry.payload)
+            except Exception as exc:
+                entry.status = Status.BYTECODE_ONLY
+                entry.notes = f"marshal: {exc}"
+        self.tree.rebuild()
+
+    def _step_tab(self, direction: int) -> None:
+        if self.module_tabs.count():
+            self.module_tabs.setCurrentIndex((self.module_tabs.currentIndex() + direction) % self.module_tabs.count())
+
+    def _refresh_tab_labels(self) -> None:
+        for index in range(self.module_tabs.count()):
+            entry = self.module_tabs.tabData(index)
+            label = entry.name.replace("\\", "/").rsplit("/", 1)[-1]
+            if self._entry_key(entry) in self.unsaved_sources:
+                label += " •"
+            self.module_tabs.setTabText(index, label)
+
+    def _activate_tab(self, index: int) -> None:
+        entry = self.module_tabs.tabData(index) if index >= 0 else None
+        if isinstance(entry, ModuleEntry):
+            self.show_module(entry)
+            blocked = self.tree.tree.blockSignals(True)
+            self.tree.select_entry(entry)
+            self.tree.tree.blockSignals(blocked)
+
+    def _close_tab(self, index: int) -> None:
+        entry = self.module_tabs.tabData(index)
+        if entry is self.current:
+            self.tab_modes[self._entry_key(entry)] = self.mode.currentText()
+        self.module_tabs.removeTab(index)
+        if self.module_tabs.count() == 0:
+            self.current = None
+            self.editor_stack.setCurrentIndex(0)
+            self._set_editor_text("Select a module in the explorer to open a tab.", editable=False)
+            self.editor_title.setText("No module selected")
+            self.mode_note.clear()
+        if entry and self._entry_key(entry) in self.unsaved_sources:
+            self.status.setText("Tab closed. Unsaved edits remain in memory; reopen the module to continue.")
+
+    def show_module(self, entry: ModuleEntry) -> None:
+        if self.current is not None and self.current is not entry:
+            self.tab_modes[self._entry_key(self.current)] = self.mode.currentText()
+        index = next((i for i in range(self.module_tabs.count()) if self.module_tabs.tabData(i) is entry), -1)
+        self.module_tabs.blockSignals(True)
+        if index < 0:
+            label = entry.name.replace("\\", "/").rsplit("/", 1)[-1]
+            index = self.module_tabs.addTab(label)
+            self.module_tabs.setTabData(index, entry)
+            self.module_tabs.setTabToolTip(index, f"{entry.container} / {entry.name}")
+        self.module_tabs.setCurrentIndex(index)
+        self.module_tabs.blockSignals(False)
+        self._refresh_tab_labels()
+        self.mode.blockSignals(True)
+        self.mode.setCurrentText(self.tab_modes.get(self._entry_key(entry), "C# source" if entry.container == "dotnet-code" else "Image preview" if entry.content_type == "image" else self.mode.currentText()))
+        self.mode.blockSignals(False)
+        self.workspace_stack.setCurrentIndex(1)
+        self.current = entry
+        self.editor_title.setText(entry.name)
+        source_path = self.saved_sources.get(self._entry_key(entry))
+        self.meta.set_properties("Module properties", [
+            ("Name", entry.name),
+            ("Kind", KIND_LABELS[entry.kind]),
+            ("Container", entry.container),
+            ("Archive type", repr(entry.typecode)),
+            ("Size", f"{entry.size:,} bytes"),
+            ("Detected Python", entry.python_version),
+            ("Python magic", entry.pyc_magic.hex() or "Not stored on this entry"),
+            ("Status", entry.status.value.replace("_", " ").title()),
+            ("Notes", entry.notes or "-"),
+            ("Decompiler diagnostics", entry.diagnostics or "None"),
+            ("Saved source", str(source_path) if source_path else "Not saved"),
+        ])
+        self._rerender()
+
+    def _rerender(self) -> None:
+        if not self.current:
+            return
+        if MODE_KEYS[self.mode.currentText()] == "image":
+            self.editor_stack.setCurrentIndex(2)
+            from PySide6.QtCore import QBuffer, QIODevice
+            from PySide6.QtGui import QImageReader
+            buffer = QBuffer()
+            buffer.setData(self.current.payload)
+            buffer.open(QIODevice.ReadOnly)
+            reader = QImageReader(buffer)
+            size = reader.size()
+            if size.isValid() and size.width() * size.height() <= 16_000_000:
+                image = reader.read()
+            else:
+                image = QImage()
+            if image.isNull():
+                self.image_label.setPixmap(QPixmap())
+                self.image_label.setText("Image is invalid, unsupported, or exceeds the 16-megapixel preview limit.")
+            else:
+                self.image_label.setPixmap(QPixmap.fromImage(image).scaled(1000, 700, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            self.mode_note.setText("Read-only image preview. The input file is unchanged.")
+            self._update_actions()
+            return
+        if MODE_KEYS[self.mode.currentText()] == "graph":
+            self.editor_stack.setCurrentIndex(1)
+            self.flow_view.set_entry(self.current)
+            self.mode_note.setText("Static control flow; no package code is executed. Exception edges are included when available.")
+            self._update_actions()
+            return
+        self.editor_stack.setCurrentIndex(0)
+        key = (*self._entry_key(self.current), MODE_KEYS[self.mode.currentText()])
+        editable = self._can_edit()
+        if key in self.cache:
+            text, warnings = self.cache[key]
+            if key[2] == "approx":
+                text = self.source_buffers.get(self._entry_key(self.current), text)
+            self._set_editor_text(text, editable)
+            self.mode_note.setText("; ".join(warnings))
+            self.mode_note.setToolTip("\n".join(warnings))
+            return
+        self._loading_editor = True
+        self.view.setReadOnly(True)
+        self.view.setPlainText("Rendering...")
+        self._loading_editor = False
+        self.mode_note.clear()
+        task = RenderTask(self.current, key[2], self.decompiler)
+        task.signals.ok.connect(self._rendered)
+        task.signals.err.connect(self._render_err)
+        self.pool.start(task)
+
+    def _rendered(self, entry: ModuleEntry, mode: str, text: str, warnings: list[str]) -> None:
+        self.cache[(*self._entry_key(entry), mode)] = (text, warnings)
+        if mode == "approx":
+            if (
+                entry.kind not in (Kind.NATIVE, Kind.RESOURCE)
+                and "fallback" not in " ".join(warnings).casefold()
+                and not output_is_incomplete(warnings)
+                and not any("marshal is incompatible" in warning.casefold() for warning in warnings)
+            ):
+                self.editable_entries.add(self._entry_key(entry))
+            else:
+                self.editable_entries.discard(self._entry_key(entry))
+        if entry is self.current and mode == MODE_KEYS[self.mode.currentText()]:
+            if mode == "approx":
+                text = self.source_buffers.get(self._entry_key(entry), text)
+            self._set_editor_text(text, self._can_edit(entry))
+            self.mode_note.setText("; ".join(warnings))
+        if warnings:
+            entry.notes = "\n".join(warnings)
+        if mode == "approx" and entry.kind not in (Kind.NATIVE, Kind.RESOURCE) and entry.status is not Status.FAILED:
+            if output_is_incomplete(warnings):
+                entry.status = Status.PARTIAL
+            elif "fallback" in " ".join(warnings):
+                entry.status = Status.BYTECODE_ONLY
+            else:
+                entry.status = Status.DECOMPILED
+            self.tree.refresh_item(entry)
+        if entry is self.current:
+            # Refresh visible diagnostics without starting another render.
+            self.meta.set_properties("Module properties", [
+                ("Name", entry.name), ("Kind", KIND_LABELS[entry.kind]),
+                ("Detected Python", entry.python_version),
+                ("Python magic", entry.pyc_magic.hex() or ("Not stored; using container" if entry.python_version != "Unknown" else "Not available")),
+                ("Status", entry.status.value.title()),
+                ("Recovery details", entry.notes or "No warnings"),
+                ("Decompiler diagnostics", entry.diagnostics or "None"),
+                ("Size", f"{entry.size:,} bytes"),
+            ])
+
+    def _render_err(self, entry: ModuleEntry, mode: str, message: str) -> None:
+        entry.status = Status.FAILED
+        self.tree.refresh_item(entry)
+        if entry is self.current and mode == MODE_KEYS[self.mode.currentText()]:
+            self._set_editor_text(f"# Render error ({mode}): {message}", editable=False)
+            self.mode_note.setText(message)
+
+    def _open_byte_scratchpad(self) -> None:
+        from .byte_scratchpad import ByteScratchpad
+
+        if not hasattr(self, "_byte_scratchpad"):
+            self._byte_scratchpad = ByteScratchpad(self)
+        self._byte_scratchpad.show()
+        self._byte_scratchpad.raise_()
+        self._byte_scratchpad.activateWindow()
+
+    def export_selected_bytes(self) -> None:
+        if self.current is None or not self.current.payload:
+            return
+        suggested = self.current.name.replace("\\", "/").rsplit("/", 1)[-1]
+        suggested = re.sub(r'[<>:"|?*]', '_', suggested)
+        path, _ = QFileDialog.getSaveFileName(self, "Export a copy of selected bytes", suggested)
+        if not path:
+            return
+        target = Path(path)
+        if self.loaded_result and target.resolve() == Path(self.loaded_result.path).resolve():
+            QMessageBox.warning(self, "Choose a new path", "Export to a new file to preserve the input binary.")
+            return
+        try:
+            target.write_bytes(self.current.payload)
+        except OSError as exc:
+            QMessageBox.warning(self, "Export failed", str(exc))
+            return
+        self.status.setText(f"Exported a copy to {target}.")
+
+    def save_python(self, *, save_as: bool = False) -> bool:
+        if not self.current or not self._can_edit():
+            return False
+        key = self._entry_key(self.current)
+        target = None if save_as else self.saved_sources.get(key)
+        if target is None:
+            suggested = self.current.name.replace("\\", "/").split("/")[-1]
+            suggested = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(suggested).stem) or "module"
+            path, _ = QFileDialog.getSaveFileName(
+                self, "Save recovered Python source",
+                str(Path.home() / f"{suggested}.py"),
+                "Python source (*.py)",
+            )
+            if not path:
+                return False
+            target = Path(path)
+            if target.suffix.lower() != ".py":
+                target = target.with_suffix(".py")
+        try:
+            target.write_text(self.view.toPlainText(), encoding="utf-8", newline="\n")
+        except OSError as exc:
+            QMessageBox.critical(self, "Save failed", str(exc))
+            return False
+
+        self.saved_sources[key] = target
+        self.source_buffers[key] = self.view.toPlainText()
+        self.unsaved_sources.discard(key)
+        self._refresh_tab_labels()
+        self.view.document().setModified(False)
+        self.status.setText(f"Saved Python source to {target}. The input executable was not changed.")
+        self.show_module(self.current)
+        self._update_actions()
+        return True
+
+    def build_saved_python(self) -> None:
+        if not self.current or not self._can_edit() or self.build_process is not None:
+            return
+        key = self._entry_key(self.current)
+        if key in self.unsaved_sources:
+            answer = QMessageBox.question(
+                self, "Save before build",
+                "Save the current Python edits before building?",
+                QMessageBox.Yes | QMessageBox.Cancel,
+                QMessageBox.Yes,
+            )
+            if answer != QMessageBox.Yes or not self.save_python():
+                return
+
+        source = self.saved_sources.get(key)
+        if source is None or not source.is_file():
+            if not self.save_python():
+                return
+            source = self.saved_sources.get(key)
+        if source is None:
+            return
+        if importlib.util.find_spec("PyInstaller") is None:
+            QMessageBox.warning(
+                self, "PyInstaller is not installed",
+                "Install the optional build tools with:\n\n"
+                "python -m pip install \"kestrel[build]\"",
+            )
+            return
+
+        support_files, _ = QFileDialog.getOpenFileNames(
+            self,
+            "Select optional Python modules to bundle (Cancel to skip)",
+            str(source.parent),
+            "Python files (*.py)",
+        )
+        support_sources = [Path(path).resolve() for path in support_files]
+        try:
+            modules = resolve_python_modules(source, support_sources)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Invalid Python modules", str(exc))
+            return
+
+        try:
+            validate_sources([source, *support_sources])
+        except (OSError, SyntaxError, UnicodeError) as exc:
+            QMessageBox.warning(self, "Source cannot be built", f"Source validation failed before PyInstaller started:\n\n{exc}")
+            return
+
+        parent = QFileDialog.getExistingDirectory(
+            self, "Choose a new output location", str(source.parent),
+        )
+        if not parent:
+            return
+        try:
+            output_dir = reserve_build_directory(Path(parent), source.name)
+            arguments = pyinstaller_arguments(source, output_dir, modules)
+            (output_dir / "_work").mkdir()
+            (output_dir / "_spec").mkdir()
+        except OSError as exc:
+            QMessageBox.critical(self, "Cannot create build directory", str(exc))
+            return
+
+        name = source.stem
+        self.active_build_source = source
+        self.active_build_inputs = list(dict.fromkeys([
+            source.resolve(), *support_sources,
+        ]))
+        self.active_build_directory = output_dir
+        self.active_build_name = name
+        self.build_output = ""
+        self.build_process = QProcess(self)
+        self.build_process.setProgram(sys.executable)
+        self.build_process.setArguments(arguments)
+        self.build_process.setWorkingDirectory(str(source.parent))
+        self.build_process.setProcessChannelMode(QProcess.MergedChannels)
+        self.build_process.readyReadStandardOutput.connect(self._read_build_output)
+        self.build_process.finished.connect(self._build_finished)
+        self.build_process.errorOccurred.connect(self._build_error)
+        self.build_action.setEnabled(False)
+        self.status.setText(
+            f"Building an executable from {len(self.active_build_inputs)} Python "
+            f"file(s) in {output_dir}..."
+        )
+        self.build_process.start()
+
+    def _read_build_output(self) -> None:
+        if not self.build_process:
+            return
+        chunk = bytes(self.build_process.readAllStandardOutput()).decode("utf-8", "replace")
+        self.build_output = (self.build_output + chunk)[-12000:]
+        lines = [line.strip() for line in chunk.splitlines() if line.strip()]
+        if lines:
+            self.status.setText(lines[-1][:220])
+
+    def _build_error(self, error) -> None:
+        if self.build_process and error == QProcess.FailedToStart:
+            detail = self.build_process.errorString()
+            self.status.setText("Could not start PyInstaller.")
+            QMessageBox.critical(self, "Build process could not start", detail)
+            self.build_process = None
+            self.active_build_source = None
+            self.active_build_inputs = []
+            self.active_build_directory = None
+            self.active_build_name = ""
+            self._update_actions()
+
+    def _build_finished(self, exit_code: int, _exit_status) -> None:
+        self._read_build_output()
+        self.build_process = None
+        self._update_actions()
+        source = self.active_build_source
+        inputs = self.active_build_inputs
+        output_dir = self.active_build_directory
+        output_name = self.active_build_name
+        self.active_build_source = None
+        self.active_build_inputs = []
+        self.active_build_directory = None
+        self.active_build_name = ""
+        if not source or not output_dir:
+            return
+        if exit_code == 0:
+            executable = output_dir / f"{output_name}{'.exe' if os.name == 'nt' else ''}"
+            if not executable.is_file():
+                self.status.setText("Build finished, but the expected output file was not found.")
+                return
+            self.status.setText(f"Build complete: {executable}")
+            self.meta.set_properties("Build output", [
+                ("Executable", str(executable)),
+                ("Input Python files", "\n".join(str(path) for path in inputs)),
+                ("Original executable", "Unchanged"),
+            ])
+        else:
+            self.status.setText(f"Build failed (exit code {exit_code}).")
+            QMessageBox.critical(
+                self, "Build failed",
+                self.build_output[-5000:] or f"PyInstaller exited with code {exit_code}.",
+            )
+
+    def _sync_decompiler_note(self) -> None:
+        if self.decompiler.available:
+            self.banner.setText(BANNER)
+            self.banner.setToolTip(f"Decompiler: {self.decompiler.path}")
+        else:
+            self.banner.setText(
+                BANNER + " Approximate output requires pycdc; install it in ./tools or add it to PATH."
+            )
+

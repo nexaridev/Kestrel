@@ -1,0 +1,144 @@
+# Kestrel
+
+![Kestrel emblem](kestrel/ui/assets/kestrel.svg)
+
+A desktop static-analysis workbench by Nexaridev. Explore modules, inspect bytecode and resources, and recover readable code where the selected backend supports it.
+
+Development preview · Python 3.10+ · PySide6 desktop application
+
+**Python Recovery Workbench** for inspecting packed Python applications and editing best-effort recovered source.
+
+Recovered code is approximate. Decompilation can lose names or control flow and may fail on newer Python versions. Compare it with the Bytecode view before relying on it.
+If pycdc marks output as incomplete, reports unsupported bytecode, or emits invalid Python syntax, Kestrel labels the module **Partial** and disables saving/building that reconstruction. The displayed source is still useful as a clue, but missing branches (including apparent `return None` paths) cannot be safely inferred from that output.
+Python recovery uses an external pycdc installation. Local patched builds may support additional opcodes. Unsupported bytecode remains visibly marked and recovery is best effort.
+
+## Run from source
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[build]"
+python -m kestrel
+```
+
+`pycdc` is optional but required for Approx. Python output. Put `pycdc.exe` in `tools`, or add it to `PATH`. The app also checks `KESTREL_DECOMPILER`.
+
+## Edit and build
+
+Select an application script or Python module and edit it in Approx. Python mode. Use **Save Python** or `Ctrl+S` to save a `.py` copy. Native extensions and resources are read-only.
+
+**Build saved Python** uses the saved `.py` file as the executable's entrypoint and creates a new, uniquely named `*-rebuilt` output directory. The optional module picker can include multiple supporting `.py` files in the same executable; these are bundled as importable modules, not additional entrypoints. It does not modify or replace the executable that was opened, recreate the original PyInstaller archive, or automatically restore bundled non-Python resources.
+
+## Controls
+
+- `Ctrl+F` opens search in the current view.
+- `Enter`, **Previous**, and **Next** navigate matches with wrap-around.
+- `Escape` closes the search bar.
+- `Ctrl+Shift+S` saves the current source to a new `.py` path.
+
+## Build Kestrel
+
+```powershell
+python -m pip install pyinstaller
+pyinstaller --noconfirm --windowed --name Kestrel --add-binary "tools/pycdc.exe;tools" --add-data "kestrel/ui/assets;kestrel/ui/assets" kestrel_launcher.py
+```
+
+Copyright (c) 2026 Nexaridev - Kestrel
+
+## Supported input formats
+
+- PyInstaller executables and standalone PYZ archives: extract modules for best-effort decompilation.
+- Python zipapps (`.pyz`, `.pyzw`), PEX (`.pex`), ZIP, wheels (`.whl`) and eggs (`.egg`): inspect packaged source, bytecode, native libraries and resources. ZIP-based executables are detected by content, including prefixed launchers. Original `.py` source is displayed directly and can be saved or used as a new build entrypoint.
+- Standalone `.pyc`: inspect Python bytecode (readable recovery depends on interpreter and decompiler compatibility).
+
+Packages are read without executing their entrypoints or extracting files to disk. ZIP member reads are limited to 64 MiB each and 256 MiB total; skipped members appear in warnings. Nested archives remain resources. PEX dependency resolution and native executable formats such as Nuitka, cx_Freeze and py2exe are not reconstructed. Building still creates a new PyInstaller executable; it does not reproduce the input packaging format.
+
+The welcome screen opens the package picker. The workspace provides module filtering, source/bytecode/string views, and package format metadata.
+
+## Inspection and compatibility
+
+The package header shows format, detected Python version and entry count. Version detection uses PyInstaller container metadata and known release bytecode signatures from Python 2.7 and 3.0–3.14; unknown signatures remain explicitly unknown. Source-only archives do not establish which interpreter originally ran them. Detection does not imply that every version can be decompiled. Local bytecode loading is restricted to compatible versions; incompatible modules retain hex and raw-string inspection. Original decompiler diagnostics appear separately from the concise recovery summary.
+
+The main window has no native title-bar buttons. Drag the Kestrel header to move it, double-click it to maximize or restore, and use the bottom-right grip to resize. Window menu actions provide minimize and maximize/restore; File → Exit or Alt+F4 closes the app. There is no process-killing control.
+
+## Bytecode flow view
+
+Choose **Flow graph** in the View selector, then select a function or class scope. Scroll to zoom, drag empty space to pan, click blocks to select them, and use **Fit graph** to reset framing. Blue edges are jumps/branches, teal edges show fallthrough/resumption, and amber edges are exception paths. This is a static basic-block graph, not a full call graph or a guarantee of runtime behavior. It requires compatible local bytecode or original packaged source. The GUI limits a scope to 400 blocks; CLI export has no display limit.
+
+## Agent CLI
+
+Run these from the project folder with the project's Python environment:
+
+```powershell
+python -m kestrel doctor
+python -m kestrel inspect sample.exe
+python -m kestrel graph sample.pyz --module __main__.py
+python -m kestrel check-source saved.py
+python -m kestrel selftest
+python -m kestrel selftest --build
+python -m unittest discover -s tests -q
+```
+
+`kestrel-cli` provides the same commands after installation. `inspect`, `graph`, and `check-source` never execute the input program. Successful commands emit JSON with `ok: true`; failures emit `ok: false` and exit with status 1. Graph output lists selectable scope paths; pass `--scope` to select one and `--container` to disambiguate duplicate member names. `doctor` reports discovered tools but does not prove decompiler compatibility.
+
+`selftest --build` creates, builds, inspects and runs only a fixed harmless generated sample in a temporary folder. It does not run supplied executables. Ordinary `selftest` checks source inspection and graph generation without building or running an executable.
+
+A **decompilation failure** means readable reconstruction could not be trusted; it is separate from a **build failure** in PyInstaller. Build preflight now checks saved and supporting source files for syntax errors before starting PyInstaller. Unsupported recovery stays read-only rather than presenting a fallback dump as buildable Python.
+
+## Browser-style module tabs and binary inspection
+
+Opening modules adds closable, draggable tabs. Each tab remembers its selected view. Closing a tab retains unsaved source buffers until another input file replaces the workspace; reopen the module to resume editing. Tabs belong to the current input package, not separate executable sessions.
+
+**Hex / Bytes** is a read-only view of the selected entry's payload, with offsets relative to that payload. It does not patch executable files. **File info** restores the package-wide metadata panel after selecting a module.
+
+Windows PE files now expose architecture, PE headers and raw sections. Managed .NET PE files additionally expose CLR header flags, metadata runtime signatures and metadata streams. These fields follow Microsoft's PE format and ECMA-335 metadata layout. A metadata runtime signature is not an exact installed .NET version, and a PE machine field alone does not establish the runtime architecture of an AnyCPU assembly. C# and IL decompilation, native instruction disassembly and binary patching are not implemented.
+
+```powershell
+python -m kestrel formats
+python -m kestrel inspect Example.dll
+python -m kestrel hex Example.dll --offset 0x80 --length 128
+python -m kestrel.validation --output validation/new-run --build
+```
+
+The validation matrix builds five fixed harmless Python programs, from constants through branches, classes, exceptions/generators and closures/async. With `--build`, it invokes installed PyInstaller (onefile and onedir), wheel and egg builders, and the Windows C# compiler for x86, x64 and AnyCPU metadata tests. ZIPAPP, PYC, ZIP and PYZ tests use their actual library writers. PEX is explicitly a synthetic layout fixture when the PEX builder is absent. Foreign-version PYC files from the vendored test corpus are inspected without attempting incompatible local unmarshalling. Test artifacts and per-case decompiler diagnostics are saved with JSON and Markdown reports. Existing output directories are never overwritten.
+
+These tests report source preservation separately from decompilation. A successful extraction, valid recovered syntax or metadata read is not a promise of correct source reconstruction. Unavailable architectures and unsupported packagers remain explicit coverage gaps.
+
+The optional architecture supplement reuses a matrix report and adds five x86 Python/PyInstaller fixtures and five native PE programs per x86/x64 compiler target:
+
+```powershell
+python -m kestrel.validation_arch --report-dir validation/new-run --python32 PATH_TO_PORTABLE_X86_PYTHON --native
+```
+
+It requires an already prepared 32-bit Python with PyInstaller and (for `--native`) the Visual C++ build tools. It never changes the original input executable or runs the compiled inspection fixtures. `Ctrl+W` closes the active module tab; `Ctrl+Tab` and `Ctrl+Shift+Tab` navigate tabs. A dot on a tab marks unsaved source edits.
+
+### Compact flow diagrams
+
+Flow blocks now use fixed-size instruction previews instead of expanding with every instruction. Select a card to read its full bytecode in the detail pane. Branches share a diagram layer, and long chains fold into neighboring bands with explicit connecting edges. **Readable** centers a selected/entry block at readable zoom; **Overview** fits the whole graph. **Export SVG** saves the diagram as a vector image. Folding is a display layout choice and does not change control-flow edges or recovered code.
+
+### Plain-English block summaries
+
+Flow cards default to **Plain English**, for example “Sets variable 'x' to integer 10.” Switch to **Bytecode** for raw instructions. Selecting a card shows both full explanations and bytecode. The graph CLI also includes an `explanation` list on every block. Summaries describe local bytecode operations, not proven whole-program behavior: incoming stack values, complex call details and unsupported operations remain explicitly uncertain. They do not execute code or make incomplete decompilation buildable.
+
+## Named calls, embedded data and managed decompilation
+
+Plain-English blocks now name locally visible callable references, e.g. “Calls the function referenced by variable 'process' with 1 argument value.” This describes a reference, not proof of its runtime target: rebinding, dynamic calls and cross-block stack values remain uncertain.
+
+Unknown `.bin` files get a bounded signature scan for PNG, JPEG and embedded ZIP data. Candidates and ZIP members appear as resource entries. Select an image for **Image preview**, use **Hex / Bytes** or **Strings / Imports** for other contents, and choose **File → Export selected bytes** to save a copy. This is best-effort carving, not a universal unpacker: unsupported, encrypted, fragmented or damaged content may be missed. Scans and embedded payloads each have a 64 MiB budget; image previews are limited to 16 megapixels.
+
+Managed .NET DLLs now expose a **Recovered C# / CIL** entry with **C# source** and **CIL instructions** views. Recovery uses the optional ILSpy executable found on PATH or in the user's .NET tools store; `KESTREL_ILSPY` can point to `ilspycmd.exe`. Input assemblies are not run. Recovered output is read-only, approximate and may require missing references. Native C/C++ DLLs still have PE/section/hex/string inspection: native C-like pseudocode requires a separate native decompiler backend, which is not integrated.
+
+```powershell
+python -m kestrel decompile-managed Example.dll
+python -m kestrel decompile-managed Example.dll --il
+```
+
+These managed views extend the earlier metadata-only support described above.
+
+## Navigation and project status
+
+Use **Navigate → Python functions** (`Ctrl+P`) to search functions and classes across loaded compatible Python modules and jump into their flow graphs. **F2** toggles a bookmark for the current module, view and graph scope. **Ctrl+B** opens workspace bookmarks. Bookmarks last until another input file replaces the workspace. **Help → About Kestrel** reports the running version and discovered backends.
+
+Kestrel is a development preview. GitHub checks cover Windows and Linux on Python 3.12 when enabled in the repository. The broader Python requirement is a packaging declaration, and local validation has primarily used Windows and Python 3.12. See [contribution guidance](CONTRIBUTING.md) and [the changelog](CHANGELOG.md).
+
+The repository owner has not selected an open-source license. Copyright remains with the respective authors. External decompilers retain their own licenses and are installed separately.

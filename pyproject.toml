@@ -1,0 +1,24 @@
+[project]
+name = "kestrel"
+version = "0.1.0"
+description = "Desktop workbench for static binary inspection and best-effort code recovery"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["PySide6>=6.6"]
+
+[project.optional-dependencies]
+build = ["pyinstaller>=6.0"]
+
+[project.scripts]
+kestrel = "kestrel.app:main"
+kestrel-cli = "kestrel.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["kestrel*"]
+
+[tool.setuptools.package-data]
+kestrel = ["ui/assets/*.svg"]
