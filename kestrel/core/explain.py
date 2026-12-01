@@ -3,15 +3,17 @@ import dis
 
 
 def explain_block(instructions, initial_stack=None, return_stack=False):
+    instructions = list(instructions)
     stack = list(initial_stack or [])
     lines = []
+    import_actions = {}
     keyword_names = None
     def pop():
         return stack.pop() if stack else "a value carried into this block"
     def shorten(value):
         text = repr(value)
         return text if len(text) <= 80 else text[:77] + "…"
-    for item in instructions:
+    for index, item in enumerate(instructions):
         op, arg = item.opname, item.argval
         if op in {"RESUME", "CACHE", "EXTENDED_ARG", "COPY_FREE_VARS", "PRECALL", "PUSH_NULL"}:
             continue
@@ -23,7 +25,16 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
         elif op in {"LOAD_FAST", "LOAD_FAST_CHECK", "LOAD_NAME", "LOAD_GLOBAL", "LOAD_DEREF", "LOAD_CLASSDEREF"}:
             stack.append(f"variable {arg!r}")
         elif op in {"STORE_FAST", "STORE_NAME", "STORE_GLOBAL", "STORE_DEREF"}:
-            lines.append(f"Sets variable {arg!r} to {pop()}.")
+            value = pop()
+            if value in import_actions:
+                sentence, name = import_actions[value]
+                combined = sentence[:-1] + (f" as {arg!r}." if arg != name else ".")
+                if lines and lines[-1] == sentence:
+                    lines[-1] = combined
+                else:
+                    lines.append(combined)
+            else:
+                lines.append(f"Sets variable {arg!r} to {value}.")
         elif op in {"DELETE_FAST", "DELETE_NAME", "DELETE_GLOBAL", "DELETE_DEREF"}:
             lines.append(f"Deletes the binding for variable {arg!r}.")
         elif op in {"LOAD_ATTR", "LOAD_METHOD"}:
@@ -123,9 +134,25 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
         elif op in {"JUMP_FORWARD", "JUMP_BACKWARD", "JUMP_BACKWARD_NO_INTERRUPT", "JUMP_ABSOLUTE"}:
             lines.append(f"Continues at offset {arg}.")
         elif op == "IMPORT_NAME":
-            pop(); pop()
-            lines.append(f"Imports module {arg!r}.")
-            stack.append(f"imported module {arg!r}")
+            fromlist = pop()
+            level = pop()
+            relative = int(level[8:]) if level.startswith("integer ") else 0
+            module = "." * max(0, relative) + str(arg)
+            bound_module = module.split(".")[0] if fromlist == "None" else module
+            value = f"imported module {bound_module!r}"
+            sentence = f"Imports module {module!r}."
+            import_actions[value] = (sentence, bound_module)
+            if index + 1 == len(instructions) or instructions[index + 1].opname != "IMPORT_FROM":
+                lines.append(sentence)
+            stack.append(value)
+        elif op == "IMPORT_FROM":
+            module = stack[-1] if stack else "the module carried into this block"
+            source = module.removeprefix("imported ")
+            sentence = f"Imports {arg!r} from {source}."
+            value = f"imported name {arg!r} from {source}"
+            import_actions[value] = (sentence, arg)
+            lines.append(sentence)
+            stack.append(value)
         elif op == "FOR_ITER":
             lines.append(f"Gets the next item in the loop. When no items remain, exits to offset {arg}.")
         elif op == "GET_ITER":
@@ -162,7 +189,8 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
             stack.append("the call result")
         elif op == "POP_TOP":
             value = pop()
-            lines.append("Ignores the returned value." if value == "the call result" else f"Discards {value}.")
+            if not value.startswith("imported module "):
+                lines.append("Ignores the returned value." if value == "the call result" else f"Discards {value}.")
         elif op == "YIELD_VALUE":
             lines.append(f"Yields {pop()} to the caller.")
             stack.clear()

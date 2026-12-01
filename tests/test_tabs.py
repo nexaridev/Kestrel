@@ -57,6 +57,27 @@ class TabTests(unittest.TestCase):
         self.assertFalse(window.build_action.isEnabled())
         window.close()
 
+    def test_flow_hides_generic_notice_and_preserves_errors(self):
+        window = MainWindow()
+        entry = ModuleEntry('sample', Kind.USER_MODULE, 'archive')
+        window.cache[(*window._entry_key(entry), 'approx')] = ('fallback', ['Recovery warning'])
+        window.show_module(entry)
+        self.assertFalse(window.mode_note.isHidden())
+        window.mode.setCurrentText('Flow graph')
+        self.assertTrue(window.mode_note.isHidden())
+        self.assertIn('Graph unavailable', window.flow_view.note.text())
+        window.mode.setCurrentText('Approx. Python')
+        self.assertFalse(window.mode_note.isHidden())
+        self.assertEqual(window.mode_note.text(), 'Recovery warning')
+        window._render_err(entry, 'approx', 'Render failed')
+        self.assertFalse(window.mode_note.isHidden())
+        self.assertEqual(window.mode_note.text(), 'Render failed')
+        window._rendered(entry, 'approx', 'x = 1', [])
+        self.assertTrue(window.mode_note.isHidden())
+        self.assertEqual(window.windowTitle(), 'Kestrel - Recovery Workbench')
+        self.assertFalse(window.windowIcon().isNull())
+        window.close()
+
     def test_resource_hex_fallback_is_never_labeled_decompiled(self):
         from kestrel.core.models import Status
         window = MainWindow()

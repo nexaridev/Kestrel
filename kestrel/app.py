@@ -84,6 +84,9 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Kestrel desktop workbench")
     parser.add_argument("file", nargs="?", help="File to inspect at startup")
     options = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Nexaridev.Kestrel")
     app = QApplication([sys.argv[0]])
     configure_application(app)
     win = MainWindow()
@@ -95,12 +98,14 @@ def main(argv=None) -> int:
 
 def configure_application(app: QApplication) -> None:
     app.setApplicationName("Kestrel")
-    app.setApplicationDisplayName("Kestrel - Python Recovery Workbench")
+    app.setApplicationDisplayName("Kestrel - Recovery Workbench")
     font_path = Path(r"C:\Windows\Fonts\segoeui.ttf")
     if sys.platform == "win32" and font_path.is_file():
         QFontDatabase.addApplicationFont(str(font_path))
     app.setFont(QFont("Segoe UI", 10))
-    icon = Path(__file__).parent / "ui" / "assets" / "kestrel.svg"
+    icon = Path(__file__).parent / "ui" / "assets" / "kestrel.ico"
+    if not icon.is_file():
+        icon = icon.with_suffix(".svg")
     if icon.is_file():
         app.setWindowIcon(QIcon(str(icon)))
     app.setStyle("Fusion")

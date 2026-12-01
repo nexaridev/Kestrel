@@ -59,10 +59,12 @@ class MainWindow(QMainWindow):
         self.setWindowFlag(Qt.FramelessWindowHint, True)
         self.setAcceptDrops(True)
         QApplication.instance().installEventFilter(self)
-        self.setWindowTitle("Kestrel - Python Recovery Workbench")
+        self.setWindowTitle("Kestrel - Recovery Workbench")
         self.resize(1480, 900)
         self.setMinimumSize(1080, 640)
-        self.icon_path = Path(__file__).parent / "assets" / "kestrel.svg"
+        self.icon_path = Path(__file__).parent / "assets" / "kestrel.ico"
+        if not self.icon_path.is_file():
+            self.icon_path = self.icon_path.with_suffix(".svg")
         if self.icon_path.is_file():
             self.setWindowIcon(QIcon(str(self.icon_path)))
         self.decompiler = ExternalDecompiler()
@@ -170,7 +172,7 @@ class MainWindow(QMainWindow):
             navigation.clicked.connect(lambda checked=False, target=index: self.workspace_stack.setCurrentIndex(target))
             top.addWidget(navigation)
         top.addWidget(self.menus)
-        self.window_caption = QLabel("KESTREL  /  Python inspection")
+        self.window_caption = QLabel("KESTREL  /  Recovery Workbench")
         self.window_caption.setObjectName("windowCaption")
         self.window_caption.setAttribute(Qt.WA_TransparentForMouseEvents)
         top.addStretch(1)
@@ -230,6 +232,7 @@ class MainWindow(QMainWindow):
         self.mode_note = QLabel()
         self.mode_note.setObjectName("modeNote")
         self.mode_note.setWordWrap(True)
+        self.mode_note.hide()
 
         self.find_bar = QWidget()
         find_layout = QHBoxLayout(self.find_bar)
@@ -291,7 +294,7 @@ class MainWindow(QMainWindow):
 
         brand = QLabel("KESTREL")
         brand.setObjectName("brand")
-        brand_tag = QLabel("PYTHON RECOVERY WORKBENCH")
+        brand_tag = QLabel("RECOVERY WORKBENCH")
         brand_tag.setObjectName("brandTag")
         brand_row = QHBoxLayout()
         brand_row.setContentsMargins(12, 4, 12, 0)
@@ -844,7 +847,7 @@ class MainWindow(QMainWindow):
             self.editor_stack.setCurrentIndex(0)
             self._set_editor_text("Select a module in the explorer to open a tab.", editable=False)
             self.editor_title.setText("No module selected")
-            self.mode_note.clear()
+            self._set_mode_note("")
         if entry and self._entry_key(entry) in self.unsaved_sources:
             self.status.setText("Tab closed. Unsaved edits remain in memory; reopen the module to continue.")
 
@@ -885,6 +888,11 @@ class MainWindow(QMainWindow):
         ])
         self._rerender()
 
+    def _set_mode_note(self, text: str) -> None:
+        self.mode_note.setText(text)
+        self.mode_note.setToolTip(text)
+        self.mode_note.setVisible(bool(text))
+
     def _rerender(self) -> None:
         if not self.current:
             return
@@ -902,7 +910,7 @@ class MainWindow(QMainWindow):
                 ascii_text=''.join(chr(value) if 32<=value<127 else '.' for value in chunk)
                 lines.append(f"{start+relative:08x}  {chunk.hex(' '):47}  {ascii_text}")
             self._set_editor_text('\n'.join(lines),editable=False)
-            self.mode_note.setText(f"Read-only bytes {start:,}–{start+len(data):,} of {len(self.current.payload):,}. Offsets are relative to this entry. Use Byte offset to read another page.")
+            self._set_mode_note(f"Read-only bytes {start:,}–{start+len(data):,} of {len(self.current.payload):,}. Offsets are relative to this entry. Use Byte offset to read another page.")
             self._update_actions()
             return
         if MODE_KEYS[self.mode.currentText()] == "image":
@@ -923,13 +931,13 @@ class MainWindow(QMainWindow):
                 self.image_label.setText("Image is invalid, unsupported, or exceeds the 16-megapixel preview limit.")
             else:
                 self.image_label.setPixmap(QPixmap.fromImage(image).scaled(1000, 700, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-            self.mode_note.setText("Read-only image preview. The input file is unchanged.")
+            self._set_mode_note("Read-only image preview. The input file is unchanged.")
             self._update_actions()
             return
         if MODE_KEYS[self.mode.currentText()] == "graph":
             self.editor_stack.setCurrentIndex(1)
             self.flow_view.set_entry(self.current)
-            self.mode_note.setText("Static control flow; no package code is executed. Exception edges are included when available.")
+            self._set_mode_note("")
             self._update_actions()
             return
         self.editor_stack.setCurrentIndex(0)
@@ -940,14 +948,14 @@ class MainWindow(QMainWindow):
             if key[2] == "approx":
                 text = self.source_buffers.get(self._entry_key(self.current), text)
             self._set_editor_text(text, editable)
-            self.mode_note.setText("; ".join(warnings))
+            self._set_mode_note("; ".join(warnings))
             self.mode_note.setToolTip("\n".join(warnings))
             return
         self._loading_editor = True
         self.view.setReadOnly(True)
         self.view.setPlainText("Rendering...")
         self._loading_editor = False
-        self.mode_note.clear()
+        self._set_mode_note("")
         task = RenderTask(self.current, key[2], self.decompiler)
         task.signals.ok.connect(self._rendered)
         task.signals.err.connect(self._render_err)
@@ -969,7 +977,7 @@ class MainWindow(QMainWindow):
             if mode == "approx":
                 text = self.source_buffers.get(self._entry_key(entry), text)
             self._set_editor_text(text, self._can_edit(entry))
-            self.mode_note.setText("; ".join(warnings))
+            self._set_mode_note("; ".join(warnings))
         if warnings:
             entry.notes = "\n".join(warnings)
         if mode == "approx" and entry.kind not in (Kind.NATIVE, Kind.RESOURCE) and entry.status is not Status.FAILED:
@@ -997,7 +1005,7 @@ class MainWindow(QMainWindow):
         self.tree.refresh_item(entry)
         if entry is self.current and mode == MODE_KEYS[self.mode.currentText()]:
             self._set_editor_text(f"# Render error ({mode}): {message}", editable=False)
-            self.mode_note.setText(message)
+            self._set_mode_note(message)
 
     def _open_byte_scratchpad(self) -> None:
         from .byte_scratchpad import ByteScratchpad

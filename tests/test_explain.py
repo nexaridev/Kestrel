@@ -15,7 +15,32 @@ class ExplanationTests(unittest.TestCase):
     def test_arithmetic_and_import(self):
         lines = self.explain("import math\nx = a + b")
         self.assertIn("Imports module 'math'.", lines)
+        self.assertFalse(any("Sets variable 'math'" in line for line in lines))
         self.assertTrue(any("variable 'a' + variable 'b'" in line for line in lines))
+
+    def test_imports_and_aliases_are_single_actions(self):
+        cases = {
+            "import math as maths": ["Imports module 'math' as 'maths'."],
+            "from pathlib import Path, PurePath as Pure": [
+                "Imports 'Path' from module 'pathlib'.",
+                "Imports 'PurePath' from module 'pathlib' as 'Pure'."],
+            "from .helpers import work": ["Imports 'work' from module '.helpers'."],
+            "import os.path": ["Imports module 'os.path'."],
+            "import os.path as path": ["Imports 'path' from module 'os'."],
+        }
+        for source, expected in cases.items():
+            with self.subTest(source=source):
+                lines = self.explain(source)
+                self.assertEqual([line for line in lines if not line.startswith('Returns ')], expected)
+
+    def test_import_from_preserves_module_and_unknown_source(self):
+        from types import SimpleNamespace as I
+        instruction = I(opname='IMPORT_FROM', argval='Path', arg=0)
+        lines, stack = explain_block([instruction], ["imported module 'pathlib'"], True)
+        self.assertIn("Imports 'Path' from module 'pathlib'.", lines)
+        self.assertEqual(stack[0], "imported module 'pathlib'")
+        self.assertEqual(len(stack), 2)
+        self.assertIn('module carried into this block', explain_block([instruction])[0])
 
     def test_every_graph_block_has_an_explanation(self):
         code = compile("if flag:\n    x = 10\nelse:\n    x = 20", "sample", "exec")
