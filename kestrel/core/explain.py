@@ -1,5 +1,23 @@
 """Conservative local explanations, not reconstructed executable source."""
 import dis
+import ast
+import re
+
+
+def _callable_label(value):
+    if value.startswith("variable "):
+        return str(ast.literal_eval(value[len("variable "):]))
+    if value.startswith("callable "):
+        return value[len("callable "):]
+    attribute = re.fullmatch(r"attribute (.+?) of (.+)", value)
+    if attribute:
+        name = str(ast.literal_eval(attribute[1]))
+        owner = _callable_label(attribute[2])
+        if owner is not None:
+            return f"{owner}.{name}"
+        if attribute[2].startswith("the result of calling "):
+            return f"method {name!r} on {attribute[2]}"
+    return None
 
 
 def explain_block(instructions, initial_stack=None, return_stack=False):
@@ -19,6 +37,10 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
             continue
         if op == "NOP":
             lines.append("Does nothing here (NOP). Execution continues to the next instruction.")
+        elif op == "MAKE_CELL":
+            lines.append(f"Prepares shared storage for variable {arg!r}, so nested functions can access it.")
+        elif op == "LOAD_CLOSURE":
+            stack.append(f"shared storage for variable {arg!r}")
         elif op == "LOAD_CONST":
             label = {int:"integer", float:"number", str:"text", bool:"boolean", type(None):"None", tuple:"tuple"}.get(type(arg), "constant")
             stack.append("None" if arg is None else f"{label} {shorten(arg)}")
@@ -39,6 +61,14 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
             lines.append(f"Deletes the binding for variable {arg!r}.")
         elif op in {"LOAD_ATTR", "LOAD_METHOD"}:
             stack.append(f"attribute {arg!r} of {pop()}")
+        elif op == "LOAD_SUPER_ATTR":
+            instance, cls, super_function = pop(), pop(), pop()
+            if super_function == "variable 'super'":
+                owner = f"super({_callable_label(cls) or cls}, {_callable_label(instance) or instance})" if item.arg & 2 else "super()"
+                stack.append(f"callable {owner}.{arg}")
+            else:
+                stack.append(f"attribute {arg!r} of the result of calling {super_function}")
+                lines.append(f"Looks up {arg!r} through {super_function} using {cls} and {instance}.")
         elif op == "SETUP_ANNOTATIONS":
             lines.append("Initializes storage for variable type annotations.")
         elif op == "STORE_SUBSCR":
@@ -160,18 +190,11 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
             stack.append(f"iterator over {value}")
         elif op in {"CALL", "CALL_FUNCTION", "CALL_METHOD", "CALL_FUNCTION_EX", "CALL_FUNCTION_KW"}:
             count = item.arg if op in {"CALL", "CALL_FUNCTION"} else None
+            display_name = None
             if count is not None and len(stack) >= count + 1:
                 arguments = [pop() for _ in range(count)][::-1]
                 callable_name = pop()
-                import ast
-                import re
-                display_name = None
-                if callable_name.startswith("variable "):
-                    display_name = ast.literal_eval(callable_name[len("variable "):])
-                else:
-                    attribute = re.fullmatch(r"attribute (.+) of variable (.+)", callable_name)
-                    if attribute:
-                        display_name = str(ast.literal_eval(attribute[2])) + "." + str(ast.literal_eval(attribute[1]))
+                display_name = _callable_label(callable_name)
                 if display_name is not None:
                     if count == 0:
                         lines.append(f"Calls {display_name}() with no arguments.")
@@ -186,11 +209,12 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
                 lines.append("Calls a function or method; inspect bytecode for the exact callable and arguments.")
                 stack.clear()
             keyword_names = None
-            stack.append("the call result")
+            result = f"the result of calling {display_name}" if display_name else "the call result"
+            stack.append(result if len(result) <= 180 else result[:177] + "…")
         elif op == "POP_TOP":
             value = pop()
             if not value.startswith("imported module "):
-                lines.append("Ignores the returned value." if value == "the call result" else f"Discards {value}.")
+                lines.append("Ignores the returned value." if value == "the call result" or value.startswith("the result of calling ") else f"Discards {value}.")
         elif op == "YIELD_VALUE":
             lines.append(f"Yields {pop()} to the caller.")
             stack.clear()

@@ -56,7 +56,31 @@ class ExplanationTests(unittest.TestCase):
     def test_call_result_does_not_claim_to_know_callable(self):
         lines = self.explain("x = function(10)")
         self.assertIn("Calls function with integer 10.",lines)
-        self.assertIn("Sets variable 'x' to the call result.", lines)
+        self.assertIn("Sets variable 'x' to the result of calling function.", lines)
+
+    def test_closure_storage_preserves_existing_stack(self):
+        from types import SimpleNamespace as I
+        lines, stack = explain_block([I(opname='MAKE_CELL', argval='self', arg=0)], ['integer 10'], True)
+        self.assertIn("Prepares shared storage for variable 'self', so nested functions can access it.", lines)
+        self.assertEqual(stack, ['integer 10'])
+
+    def test_super_and_chained_widget_methods_are_named(self):
+        code = compile('class A(B):\n def __init__(self):\n  super().__init__()\n  ttk.Label(self).pack(fill="x")\n', 'sample', 'exec')
+        cls = next(c for c in code.co_consts if hasattr(c, 'co_code'))
+        method = next(c for c in cls.co_consts if hasattr(c, 'co_code'))
+        text = '\n'.join(line for b in control_flow(method)['blocks'] for line in b['explanation'])
+        self.assertIn('Calls super().__init__() with no arguments.', text)
+        self.assertIn("Calls method 'pack' on the result of calling ttk.Label with fill=text 'x'.", text)
+        self.assertNotIn('exact effect is not inferred', text)
+        self.assertNotIn('runtime target is unknown', text)
+
+    def test_explicit_super_arguments_and_nested_attributes(self):
+        code = compile('class A(B):\n def run(self):\n  super(A, self).run(10)\n  self.widget.button.configure(text="Hi")\n', 'sample', 'exec')
+        cls = next(c for c in code.co_consts if hasattr(c, 'co_code'))
+        method = next(c for c in cls.co_consts if hasattr(c, 'co_code'))
+        text = '\n'.join(line for b in control_flow(method)['blocks'] for line in b['explanation'])
+        self.assertIn('Calls super(A, self).run with integer 10.', text)
+        self.assertIn('Calls self.widget.button.configure', text)
 
     def test_exception_handler_and_cleanup_are_explained(self):
         code=compile("try:\n    work()\nexcept ValueError as error:\n    result = error\n", "sample", "exec")

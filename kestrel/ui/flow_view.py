@@ -2,7 +2,7 @@ from PySide6.QtCore import Qt, QPointF, QRectF, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPainterPathStroker, QPen, QPolygonF
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QComboBox, QGraphicsView, QGraphicsScene, QGraphicsPathItem, QGraphicsItem,
-    QPlainTextEdit, QFileDialog)
+    QPlainTextEdit, QFileDialog, QSplitter)
 from PySide6.QtSvg import QSvgGenerator
 from ..core.flow import control_flow, scopes
 from ..core.flow_layout import layout_blocks
@@ -100,13 +100,20 @@ class FlowView(QWidget):
         self.canvas.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.canvas.setBackgroundBrush(QColor("#0b1019"))
         self.scene.selectionChanged.connect(self._picked)
-        layout.addWidget(self.canvas, 1)
+        self.output_splitter = QSplitter(Qt.Vertical)
+        self.output_splitter.setChildrenCollapsible(False)
+        self.output_splitter.setHandleWidth(7)
+        self.output_splitter.addWidget(self.canvas)
         self.details = QPlainTextEdit()
         self.details.setReadOnly(True)
         self.details.setFont(QFont("Consolas", 10))
-        self.details.setMaximumHeight(160)
+        self.details.setMinimumHeight(75)
         self.details.setPlaceholderText("Select a block for its instructions, or an arrow to explain the path.")
-        layout.addWidget(self.details)
+        self.output_splitter.addWidget(self.details)
+        self.output_splitter.setStretchFactor(0, 3)
+        self.output_splitter.setStretchFactor(1, 1)
+        self.output_splitter.setSizes([480, 180])
+        layout.addWidget(self.output_splitter, 1)
         self._scopes = []
         self._entry = None
         self._blocks = {}

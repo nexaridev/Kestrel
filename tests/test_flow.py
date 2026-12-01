@@ -72,6 +72,29 @@ class FlowTests(unittest.TestCase):
         self.assertTrue(view.scene.items())
         view.close()
 
+    def test_graph_and_explanation_panels_resize_independently(self):
+        import os
+        os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+        from PySide6.QtWidgets import QApplication
+        from kestrel.ui.flow_view import FlowView
+        app = QApplication.instance() or QApplication([])
+        view = FlowView()
+        view.resize(1000, 800)
+        view.show()
+        app.processEvents()
+        self.assertIs(view.details.parentWidget(), view.output_splitter)
+        view.output_splitter.setSizes([300, 400])
+        app.processEvents()
+        self.assertGreater(view.details.height(), 160)
+        before = view.details.height()
+        view.resize(1000, 1000)
+        app.processEvents()
+        self.assertGreater(view.details.height(), before)
+        view.output_splitter.setSizes([600, 150])
+        app.processEvents()
+        self.assertLess(view.details.height(), before)
+        view.close()
+
     def test_layout_folds_long_chains_and_places_forks_side_by_side(self):
         from kestrel.core.flow_layout import layout_blocks
         graph = {"blocks": [{"id": i} for i in range(28)],
