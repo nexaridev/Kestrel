@@ -10,6 +10,38 @@ from ..core.explain import explain_graph
 import textwrap
 
 
+BLOCK_COLORS = {
+    "Exception": ("#4b252e", "#ff8793"),
+    "Loop": ("#194d36", "#7de3a9"),
+    "Condition": ("#1c3e65", "#91bcff"),
+    "Call": ("#44305e", "#cfabff"),
+    "Return": ("#174c52", "#79dfe7"),
+    "Data": ("#4c3c20", "#e9c575"),
+    "Bookkeeping": ("#2b303a", "#a1adbd"),
+}
+
+
+def block_style(block):
+    operations = {item["opname"] for item in block["instructions"]}
+    label = block.get("label", "")
+    if operations & {"PUSH_EXC_INFO", "CHECK_EXC_MATCH", "CHECK_EG_MATCH", "POP_EXCEPT", "RERAISE", "RAISE_VARARGS"} or label.startswith("except "):
+        category = "Exception"
+    elif operations & {"FOR_ITER", "GET_ITER", "GET_AITER", "GET_ANEXT", "END_ASYNC_FOR"}:
+        category = "Loop"
+    elif any("JUMP" in name and "IF" in name for name in operations):
+        category = "Condition"
+    elif any(name.startswith("CALL") for name in operations):
+        category = "Call"
+    elif any(name.startswith("RETURN") for name in operations):
+        category = "Return"
+    elif operations <= {"NOP", "RESUME", "CACHE", "EXTENDED_ARG", "COPY_FREE_VARS"}:
+        category = "Bookkeeping"
+    else:
+        category = "Data"
+    fill, border = BLOCK_COLORS[category]
+    return category, fill, border
+
+
 class EdgeItem(QGraphicsPathItem):
     def __init__(self,path,arrow):
         super().__init__(path)
@@ -58,6 +90,9 @@ class FlowView(QWidget):
         self.note = QLabel("Choose a module to inspect its control flow.")
         self.note.setWordWrap(True)
         layout.addWidget(self.note)
+        self.color_legend = QLabel("Blocks: red exception · blue condition · green loop · purple call · cyan return · amber data · gray bookkeeping")
+        self.color_legend.setWordWrap(True)
+        layout.addWidget(self.color_legend)
         self.scene = QGraphicsScene(self)
         self.canvas = Canvas(self.scene)
         self.canvas.setRenderHint(QPainter.Antialiasing)
@@ -96,8 +131,9 @@ class FlowView(QWidget):
         if not selected:
             return
         node = selected[0].data(0)
-        for card in self._items.values():
-            card.setPen(QPen(QColor("#426781"),1.5))
+        for node_id, card in self._items.items():
+            _, _, border = block_style(self._blocks[node_id])
+            card.setPen(QPen(QColor(border),2))
         if isinstance(node,str) and node in self._edges:
             edge=self._edges[node]
             for endpoint in (edge['source'],edge['target']):
@@ -106,6 +142,7 @@ class FlowView(QWidget):
             return
         if node not in self._blocks:
             return
+        self._items[node].setPen(QPen(QColor("#ffffff"),3))
         self.details.setPlainText("PLAIN ENGLISH (local, best effort)\n" + "\n".join(self._explanations.get(node, [])) + "\n\nBYTECODE\n" + "\n".join(self._lines(self._blocks[node])))
         self.block_picked.emit(node)
 
@@ -171,8 +208,9 @@ class FlowView(QWidget):
             shape.addRoundedRect(0, 0, 320, 180, 12, 12)
             card = QGraphicsPathItem(shape)
             card.setPos(x, y)
-            card.setBrush(QColor("#152233"))
-            card.setPen(QPen(QColor("#426781"), 1.5))
+            category, fill, border = block_style(block)
+            card.setBrush(QColor(fill))
+            card.setPen(QPen(QColor(border), 2))
             card.setFlag(QGraphicsItem.ItemIsSelectable)
             card.setData(0, block['id'])
             self.scene.addItem(card)
@@ -190,7 +228,7 @@ class FlowView(QWidget):
             text.setParentItem(card)
             text.setPos(12, 12)
             text.setAcceptedMouseButtons(Qt.NoButton)
-            card.setToolTip("\n".join(self._explanations[block['id']]))
+            card.setToolTip(category + " block\n" + "\n".join(self._explanations[block['id']]))
         for index, edge in enumerate(graph['edges']):
             x1, y1 = positions[edge['source']]
             x2, y2 = positions[edge['target']]
