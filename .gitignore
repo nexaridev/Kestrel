@@ -20,3 +20,5 @@ validation/
 
 *.egg-info/
 tools/
+
+*.bin

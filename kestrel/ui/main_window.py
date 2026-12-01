@@ -131,6 +131,11 @@ class MainWindow(QMainWindow):
         bookmarks = navigate_menu.addAction("Bookmarks...")
         bookmarks.setShortcut(QKeySequence("Ctrl+B"))
         bookmarks.triggered.connect(self._show_bookmarks)
+        analyze_menu = self.menus.addMenu("&Analyze")
+        sandbox_action = analyze_menu.addAction("Run in Windows Sandbox...")
+        sandbox_action.triggered.connect(self._run_sandbox)
+        report_action = analyze_menu.addAction("Open sandbox report...")
+        report_action.triggered.connect(self._open_sandbox_report)
         help_menu = self.menus.addMenu("&Help")
         about = help_menu.addAction("About Kestrel")
         about.triggered.connect(self._about_kestrel)
@@ -368,6 +373,53 @@ class MainWindow(QMainWindow):
         targets = [(f"{entry.name} / {mode} / {scope}", target)
                    for target in self.bookmarks.values() for entry, mode, scope in [target]]
         Navigator("Workspace bookmarks", targets, self._navigate_target, self).exec()
+
+    def _run_sandbox(self) -> None:
+        from ..core.sandbox import available, prepare
+        from PySide6.QtWidgets import QInputDialog
+        if not available():
+            QMessageBox.warning(self, "Sandbox unavailable", "Windows Sandbox is required. Use the optional installer component on a supported Windows Pro, Enterprise or Education edition.")
+            return
+        sample, _ = QFileDialog.getOpenFileName(self, "Select executable for disposable guest analysis", "", "Windows executable (*.exe)")
+        if not sample:
+            return
+        duration, accepted = QInputDialog.getInt(self, "Observation window", "Observe for seconds (network disabled)", 30, 10, 120)
+        if not accepted:
+            return
+        answer = QMessageBox.question(self, "Run isolated analysis", "The executable will run in a disposable Windows guest. Networking and clipboard are disabled. Only a dedicated input folder and report-output folder are shared. The executable can write to the report-output folder. Close the guest after collecting its report. Continue?", QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel)
+        if answer != QMessageBox.Yes:
+            return
+        try:
+            parent = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Kestrel" / "sandbox-sessions"
+            config = prepare(Path(sample), parent, duration)
+            os.startfile(str(config))
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Sandbox session failed", str(exc))
+            return
+        self.status.setText(f"Sandbox requested. Report folder: {config.parent / 'output'}")
+        self.meta.set_properties("Sandbox session", [("Configuration", str(config)), ("Report", str(config.parent / 'output/report.json')), ("Network", "Disabled"), ("Output", "Guest-writable dedicated folder; treat results as untrusted")])
+
+    def _open_sandbox_report(self) -> None:
+        from ..core.sandbox import summarize
+        from PySide6.QtWidgets import QDialog, QPlainTextEdit
+        import json
+        path, _ = QFileDialog.getOpenFileName(self, "Open guest behavior report", "", "JSON report (*.json)")
+        if not path:
+            return
+        try:
+            result = summarize(Path(path))
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
+            QMessageBox.warning(self, "Invalid report", str(exc))
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Observed guest behavior")
+        dialog.resize(850, 650)
+        layout = QVBoxLayout(dialog)
+        text = QPlainTextEdit()
+        text.setReadOnly(True)
+        text.setPlainText(json.dumps(result, indent=2, ensure_ascii=False))
+        layout.addWidget(text)
+        dialog.exec()
 
     def _about_kestrel(self) -> None:
         from .. import __version__

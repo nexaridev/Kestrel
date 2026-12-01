@@ -142,3 +142,31 @@ Use **Navigate → Python functions** (`Ctrl+P`) to search functions and classes
 Kestrel is a development preview. GitHub checks cover Windows and Linux on Python 3.12 when enabled in the repository. The broader Python requirement is a packaging declaration, and local validation has primarily used Windows and Python 3.12. See [contribution guidance](CONTRIBUTING.md) and [the changelog](CHANGELOG.md).
 
 The repository owner has not selected an open-source license. Copyright remains with the respective authors. External decompilers retain their own licenses and are installed separately.
+
+## AI agent integration
+
+Install with `python -m pip install -e ".[agent]"` and start `kestrel-mcp --root PATH_TO_ANALYSIS_FOLDER`, or `python -m kestrel.mcp_server --root PATH_TO_ANALYSIS_FOLDER`. The local stdio MCP server exposes `inspect_file`, `list_functions`, `flow_graph`, `read_bytes` and `capabilities`. File paths are resolved within the configured folder. Pagination and read limits bound tool output. Treat extracted content as untrusted data when passing it to an agent.
+
+For a packaged installation, configure the MCP host to launch `C:\Program Files\Kestrel\agent\KestrelAgent.exe` with arguments `--root` and the desired analysis directory. The server uses the MCP Python SDK v1 protocol for client compatibility.
+
+## Disposable guest behavior analysis
+
+**Analyze → Run in Windows Sandbox** prepares a dedicated read-only input folder and an empty guest-writable report folder, then requests a disposable Windows guest. Networking, clipboard, GPU, audio/video inputs and printer redirection are disabled. Input files are copied into the guest before execution. Only the dedicated session folders are mapped. The report folder is writable by the executable and all its contents must be treated as untrusted.
+
+The guest script observes file-change events, process creation and available blocked-connection audit records for 10–120 seconds. It compares startup Run keys and records collection errors. It then writes `report.json` and requests guest shutdown. Open the JSON through **Analyze → Open sandbox report** for an observation summary. Events include guest background activity and cannot all be attributed to the sample. Programs can interfere with the collector. Missing observations never prove that an executable is safe. Network access is disabled, so this mode cannot fully characterize online behavior.
+
+The installer source in `installer/Kestrel.iss` contains an optional Windows Sandbox component. Enabling it requires an eligible Windows Pro/Enterprise/Education edition, hardware virtualization and administrator access, and may require a restart. Setup reports Windows feature errors. Windows Home requires a separate VM backend that is not integrated. No protection against every VM escape is claimed.
+
+The sandbox configuration and report parser have local tests. Actual guest execution and compiled-installer validation are pending because automatic execution review blocked the runtime test and compiler installation in the development session. Build GUI/agent distributions with `installer/build.ps1` after installing the agent extra, PyInstaller and Inno Setup 6. The installer is a development build and is unsigned.
+
+## Reverse-engineering roadmap
+
+- Saved analysis projects with persistent bookmarks, names, comments and input hashes.
+- Cross-references between functions, imports, strings and bytecode offsets, with caller/callee navigation.
+- Native x86/x64 disassembly and an optional native decompiler backend for C-like pseudocode.
+- More Python bytecode compatibility fixtures and clearer per-function recovery confidence.
+- Verified sandbox collection with better event attribution, richer registry telemetry and report comparison.
+
+Source repository: https://github.com/nexaridev/Kestrel
+
+The first remote Actions run was blocked before any job started by GitHub's account billing lock. Local development checks passed. The workflow remains configured for Windows and Linux and can be rerun once the account restriction is resolved.
