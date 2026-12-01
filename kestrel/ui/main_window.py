@@ -676,7 +676,7 @@ class MainWindow(QMainWindow):
         if path is None or isinstance(path, bool):
             path, _ = QFileDialog.getOpenFileName(
             self, "Open Python package", "",
-            "Python packages (*.exe *.bin *.pyz *.pyzw *.pex *.whl *.egg *.zip *.pyc *.dll);;All files (*)",
+            "Inspection files (*.exe *.bin *.pyz *.pyzw *.pex *.whl *.egg *.zip *.pyc *.dll *.png *.jpg *.jpeg *.webp *.gif *.tif *.tiff *.bmp *.ico);;All files (*)",
         )
         if not path:
             return
@@ -733,7 +733,7 @@ class MainWindow(QMainWindow):
     def _loaded(self, result) -> None:
         self.loaded_result = result
         self.entries = result.entries
-        runtime = f"Python {result.python_version}" if result.python_version != "Not applicable" else result.properties.get("Architecture", "PE")
+        runtime = f"Python {result.python_version}" if result.python_version != "Not applicable" else result.properties.get("Architecture", "Image metadata" if result.format.startswith("Image ") else "Binary data")
         self.package_summary.setText(f"{result.format}  /  {runtime}  /  {len(result.entries)} entries")
         self.package_summary.setToolTip(result.version_evidence)
         size = os.path.getsize(result.path)
