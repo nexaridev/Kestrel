@@ -10,7 +10,7 @@ from PySide6.QtCore import QEvent, QProcess, QSize, Qt, QThreadPool
 from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut, QTextCursor, QTextDocument, QImage, QPixmap
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
                                QLineEdit, QMainWindow, QMessageBox, QPushButton,
-                               QMenuBar, QScrollArea, QTabWidget, QSizeGrip, QSplitter, QStackedWidget, QTabBar, QToolBar, QToolButton, QVBoxLayout, QWidget)
+                               QApplication, QSpinBox, QMenuBar, QScrollArea, QTabWidget, QSizeGrip, QSplitter, QStackedWidget, QTabBar, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 from ..core import pyc
 from ..core.analysis import AnalysisWorker, RenderTask
@@ -28,8 +28,9 @@ from .module_tree import ModuleTree
 from .welcome import Welcome
 from .flow_view import FlowView
 
-MODES = ["Approx. Python", "Bytecode", "Flow graph", "Hex / Bytes", "Strings / Imports", "Image preview", "C# source", "CIL instructions"]
+MODES = ["Approx. Python", "Bytecode", "Flow graph", "Hex / Bytes", "Strings / Imports", "Image preview", "C# source", "CIL instructions", "Metadata"]
 MODE_KEYS = {
+    "Metadata": "metadata",
     "Image preview": "image", "C# source": "csharp", "CIL instructions": "cil",
     "Hex / Bytes": "hex",
     "Flow graph": "graph",
@@ -56,6 +57,8 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowFlag(Qt.FramelessWindowHint, True)
+        self.setAcceptDrops(True)
+        QApplication.instance().installEventFilter(self)
         self.setWindowTitle("Kestrel - Python Recovery Workbench")
         self.resize(1480, 900)
         self.setMinimumSize(1080, 640)
@@ -113,6 +116,8 @@ class MainWindow(QMainWindow):
         file_menu.addSeparator()
         export_action = file_menu.addAction("Export selected bytes...")
         export_action.triggered.connect(self.export_selected_bytes)
+        image_export = file_menu.addAction("Save image with cleaned metadata...")
+        image_export.triggered.connect(self._export_clean_image)
         file_menu.addSeparator()
         exit_action = file_menu.addAction("Exit Kestrel")
         exit_action.setShortcut(QKeySequence.Quit)
@@ -250,6 +255,14 @@ class MainWindow(QMainWindow):
         editor_header.addWidget(mode_label)
         self.mode.setMinimumWidth(190)
         editor_header.addWidget(self.mode)
+        self.hex_offset = QSpinBox()
+        self.hex_offset.setPrefix("Byte offset ")
+        self.hex_offset.setMaximum(2_147_483_647)
+        self.hex_offset.setSingleStep(16384)
+        self.hex_offset.setToolTip("Jump to an offset in the selected payload. Each page shows 16 KiB.")
+        self.hex_offset.hide()
+        self.hex_offset.valueChanged.connect(lambda: self._rerender() if MODE_KEYS[self.mode.currentText()] == "hex" else None)
+        editor_header.addWidget(self.hex_offset)
         center_layout.addLayout(editor_header)
         center_layout.addWidget(self.mode_note)
         center_layout.addWidget(self.find_bar)
@@ -546,6 +559,15 @@ class MainWindow(QMainWindow):
         self.showNormal() if self.isMaximized() else self.showMaximized()
 
     def eventFilter(self, watched, event):
+        if event.type() in (QEvent.DragEnter, QEvent.DragMove, QEvent.Drop) and isinstance(watched, QWidget) and (watched is self or self.isAncestorOf(watched)):
+            urls = event.mimeData().urls()
+            if len(urls) == 1 and urls[0].isLocalFile() and Path(urls[0].toLocalFile()).is_file():
+                event.acceptProposedAction()
+                if event.type() == QEvent.Drop:
+                    self.open_file(urls[0].toLocalFile())
+                return True
+            event.ignore()
+            return True
         if watched in (getattr(self, "brand_strip", None), getattr(self, "topbar", None)):
             if event.type() == QEvent.MouseButtonDblClick and event.button() == Qt.LeftButton:
                 self._toggle_maximized()
@@ -651,7 +673,7 @@ class MainWindow(QMainWindow):
         self.find_result.setText("Found" if found else "No match")
 
     def open_file(self, path=None, project_data=None) -> None:
-        if path is None:
+        if path is None or isinstance(path, bool):
             path, _ = QFileDialog.getOpenFileName(
             self, "Open Python package", "",
             "Python packages (*.exe *.bin *.pyz *.pyzw *.pex *.whl *.egg *.zip *.pyc *.dll);;All files (*)",
@@ -670,6 +692,7 @@ class MainWindow(QMainWindow):
             )
             if answer != QMessageBox.Yes:
                 return
+        self.main_tabs.setCurrentIndex(0)
         self.workspace_stack.setCurrentIndex(1)
         self.banner.show()
         self.module_tabs.blockSignals(True)
@@ -743,6 +766,10 @@ class MainWindow(QMainWindow):
             self._pending_project = None
         if result.python_version == "Not applicable":
             self._show_package_properties()
+        if result.format.startswith("Image ") and not self.current:
+            metadata_entry=next((entry for entry in self.entries if entry.content_type=="metadata"),None)
+            if metadata_entry:
+                self.show_module(metadata_entry)
 
     def _show_package_properties(self) -> None:
         result = self.loaded_result
@@ -835,7 +862,7 @@ class MainWindow(QMainWindow):
         self.module_tabs.blockSignals(False)
         self._refresh_tab_labels()
         self.mode.blockSignals(True)
-        self.mode.setCurrentText(self.tab_modes.get(self._entry_key(entry), "C# source" if entry.container == "dotnet-code" else "Image preview" if entry.content_type == "image" else self.mode.currentText()))
+        self.mode.setCurrentText(self.tab_modes.get(self._entry_key(entry), "C# source" if entry.container == "dotnet-code" else "Image preview" if entry.content_type == "image" else "Metadata" if entry.content_type == "metadata" else self.mode.currentText()))
         self.mode.blockSignals(False)
         self.workspace_stack.setCurrentIndex(1)
         self.current = entry
@@ -860,6 +887,23 @@ class MainWindow(QMainWindow):
 
     def _rerender(self) -> None:
         if not self.current:
+            return
+        self.hex_offset.setVisible(MODE_KEYS[self.mode.currentText()] == "hex")
+        if MODE_KEYS[self.mode.currentText()] == "hex":
+            self.editor_stack.setCurrentIndex(0)
+            self.hex_offset.blockSignals(True)
+            self.hex_offset.setMaximum(max(0,len(self.current.payload)-1))
+            self.hex_offset.blockSignals(False)
+            start=self.hex_offset.value()
+            data=self.current.payload[start:start+16384]
+            lines=[]
+            for relative in range(0,len(data),16):
+                chunk=data[relative:relative+16]
+                ascii_text=''.join(chr(value) if 32<=value<127 else '.' for value in chunk)
+                lines.append(f"{start+relative:08x}  {chunk.hex(' '):47}  {ascii_text}")
+            self._set_editor_text('\n'.join(lines),editable=False)
+            self.mode_note.setText(f"Read-only bytes {start:,}–{start+len(data):,} of {len(self.current.payload):,}. Offsets are relative to this entry. Use Byte offset to read another page.")
+            self._update_actions()
             return
         if MODE_KEYS[self.mode.currentText()] == "image":
             self.editor_stack.setCurrentIndex(2)
@@ -963,6 +1007,25 @@ class MainWindow(QMainWindow):
         self._byte_scratchpad.show()
         self._byte_scratchpad.raise_()
         self._byte_scratchpad.activateWindow()
+
+    def _export_clean_image(self):
+        if self.current is None or self.current.content_type != "image":
+            QMessageBox.information(self,"Select an image","Select an image entry first.")
+            return
+        from PySide6.QtWidgets import QInputDialog
+        from ..core.images import save_clean_png
+        description, accepted=QInputDialog.getMultiLineText(self,"New image metadata","Optional new Description. Leave blank to remove original metadata.")
+        if not accepted:
+            return
+        path,_=QFileDialog.getSaveFileName(self,"Save new image copy","cleaned.png","PNG image (*.png)",options=QFileDialog.DontConfirmOverwrite)
+        if not path:
+            return
+        try:
+            save_clean_png(self.current.payload,path,description)
+        except (OSError,ValueError) as exc:
+            QMessageBox.warning(self,"Image export failed",str(exc))
+            return
+        self.status.setText("Saved a new PNG with original metadata removed. Only the new Description, if entered, is retained.")
 
     def export_selected_bytes(self) -> None:
         if self.current is None or not self.current.payload:

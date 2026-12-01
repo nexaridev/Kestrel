@@ -13,6 +13,7 @@ from .models import Kind, ModuleEntry, Status
 from .packages import read_package
 from .binary import inspect_pe
 from .carve import inspect_bin
+from .images import inspect_image
 from .managed import decompile as decompile_managed
 from pathlib import Path
 
@@ -73,6 +74,12 @@ def analyze(path: str) -> AnalysisResult:
     res = AnalysisResult(path=path)
     arch = None
     try:
+        image = inspect_image(path)
+        if image is not None:
+            res.format, res.entries, res.warnings, res.properties = image
+            res.python_version = "Not applicable"
+            res.version_evidence = "Image container metadata"
+            return res
         package = read_package(path)
         if package is not None:
             res.format, res.entries, res.warnings = package
@@ -200,6 +207,10 @@ class RenderTask(QRunnable):
 
     def _render(self) -> tuple[str, list[str]]:
         e = self.entry
+        if self.mode == "metadata":
+            if e.content_type == "metadata":
+                return e.payload.decode("utf-8"), ["Recognized image metadata. Select raw entries for original bytes."]
+            return "Select Image metadata.json in the explorer.", []
         if e.container == "dotnet-code" and self.mode in ("csharp", "cil", "approx"):
             return decompile_managed(e.origin_path, il=self.mode == "cil")
         if self.mode in ("csharp", "cil"):

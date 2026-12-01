@@ -186,3 +186,11 @@ Saved projects, annotations and reference search are implemented. Native C-like 
 Flow diagrams label recognizable handlers with titles such as `except ValueError as error | Block 20`. Exception cleanup, loop steps, NOPs, unpacking, list appends and class annotation storage have plain-English summaries. Incoming stack descriptions propagate across compatible control-flow edges. When paths disagree, the affected value remains unknown. These descriptions expose static operations and cannot supply runtime-only values.
 
 Click an arrow or its arrowhead to read its source, destination and condition and highlight its endpoint blocks. Red dashed edges represent exception transfers, blue edges conditional jumps, green edges continuation, yellow edges direct jumps and purple edges generator resumption. Exception transfers may represent `except`, `finally` or cleanup. Colors alone do not establish original Python syntax.
+
+## Open files and inspect image metadata
+
+The welcome button opens the picker. Drag one local file into any part of the main window, or drop a file onto the Windows desktop shortcut to launch it for inspection. `python -m kestrel PATH_TO_FILE` and the packaged GUI executable accept a startup file. Existing CLI subcommands retain their command routing.
+
+Image inputs expose a metadata JSON entry and their original image bytes. Recognized metadata includes EXIF/GPS, IPTC, XMP, ICC profiles, text fields and format-specific information when the decoder provides it. PNG chunks and JPEG metadata segments have original-byte entries, and detected data after PNG/JPEG end markers is listed separately. Byte-offset paging in Hex / Bytes provides access to the full selected payload.
+
+**File → Save image with cleaned metadata** writes a new PNG, dropping original metadata and appended container data. You may enter a new Description, or leave it blank for a cleaned copy. It preserves decoded pixel content with EXIF orientation applied, converts to RGBA, omits the original color profile and supports single-frame images up to 16 megapixels. Existing files are never overwritten. File formats, unknown metadata and pixel-based steganography may require further analysis. There is no guarantee of finding or removing every kind of hidden information.

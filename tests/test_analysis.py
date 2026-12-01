@@ -37,7 +37,7 @@ class AnalysisTests(unittest.TestCase):
             close=lambda: None,
         )
 
-        with patch("kestrel.core.analysis.read_package", return_value=None), patch("kestrel.core.analysis.CArchive", return_value=archive):
+        with patch("kestrel.core.analysis.inspect_image", return_value=None), patch("kestrel.core.analysis.read_package", return_value=None), patch("kestrel.core.analysis.CArchive", return_value=archive):
             result = analyze("example.exe")
 
         kinds = {entry.name: entry.kind for entry in result.entries}

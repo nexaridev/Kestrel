@@ -24,7 +24,7 @@ class Welcome(QWidget):
         button = QPushButton("Open a package    ↗")
         button.setObjectName("primary")
         button.setMinimumSize(220, 48)
-        button.clicked.connect(open_file)
+        button.clicked.connect(lambda checked=False: open_file())
         row.addWidget(button)
         row.addStretch()
         layout.addLayout(row)

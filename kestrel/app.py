@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QFont, QFontDatabase, QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -78,11 +79,17 @@ QLabel#status, QLabel#subtle { color: #8c9aa8; padding: 4px 8px; }
 """
 
 
-def main() -> int:
-    app = QApplication(sys.argv)
+def main(argv=None) -> int:
+    import argparse
+    parser = argparse.ArgumentParser(description="Kestrel desktop workbench")
+    parser.add_argument("file", nargs="?", help="File to inspect at startup")
+    options = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    app = QApplication([sys.argv[0]])
     configure_application(app)
     win = MainWindow()
     win.show()
+    if options.file:
+        QTimer.singleShot(0, lambda: win.open_file(options.file))
     return app.exec()
 
 
