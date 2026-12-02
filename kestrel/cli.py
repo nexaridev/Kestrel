@@ -85,7 +85,7 @@ def main(argv=None):
                 {"format": "zipapp / PEX / wheel / egg / ZIP", "support": "ZIP members and original-source inspection; nested archives remain resources"},
                 {"format": ".NET managed PE", "support": "C# / CIL through optional ILSpy; metadata, hex and strings"},
                 {"format": "Native Windows PE", "support": "headers, raw sections, hex and strings; no native decompilation"}],
-                "binary_inspection": "Unknown .bin: bounded PNG/JPEG/ZIP signature scan and read-only image previews",
+                "binary_inspection": "Bebras VFS named assets and automatic companion archives; otherwise bounded PNG/JPEG/ZIP/WAVE/WebP carving, text/image/audio views",
                 "not_implemented": ["Nuitka reconstruction", "cx_Freeze reconstruction", "py2exe reconstruction", "arbitrary executable patching"],
                 "coverage_note": "Support is format-specific; this is not a claim that every Python packager/version has been tested."}
         elif args.command == "hex":
@@ -129,6 +129,7 @@ def main(argv=None):
                     "warnings": result.warnings, "properties": result.properties, "entries": [
                         {"name": e.name, "container": e.container, "kind": e.kind.value,
                          "size": e.size, "python_version": e.python_version,
+                         "content_type": e.content_type, "origin_path": e.origin_path,
                          "magic": e.pyc_magic.hex() or None, "original_source": e.source is not None}
                         for e in result.entries]}
             else:
@@ -136,6 +137,8 @@ def main(argv=None):
                            (not args.container or e.container == args.container)]
                 if args.command == 'decompile' and not args.module and result.format.startswith('Lua') and len(matches) > 1:
                     matches = [entry for entry in matches if entry.code is not None and entry.code.main]
+                if args.command == 'decompile' and not args.module and result.format.startswith('Bebras'):
+                    matches = [entry for entry in matches if entry.kind.value == 'entrypoint']
                 if len(matches) != 1:
                     raise ValueError("Module must match exactly one entry; use inspect and --container to select it.")
                 if args.command == 'decompile' and matches[0].content_type == 'lua-source':

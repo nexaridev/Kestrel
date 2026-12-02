@@ -5,6 +5,7 @@ import zipfile
 import zlib
 from pathlib import Path
 from .models import ModuleEntry, Kind, Status
+from .assets import asset_entry
 
 LIMIT = 64 << 20
 
@@ -16,7 +17,7 @@ def inspect_bin(path):
     if len(data) > LIMIT:
         warnings.append("Only the first 64 MiB was scanned.")
         data = data[:LIMIT]
-    entries = [ModuleEntry("Raw binary", Kind.RESOURCE, "bin", payload=data, size=len(data), status=Status.EXTRACTED)]
+    entries = []
     total = 0
     for signature, extension in [(b"\x89PNG\r\n\x1a\n", "png"), (b"\xff\xd8\xff", "jpg"), (b"PK\x03\x04", "zip")]:
         at = 0
@@ -65,8 +66,7 @@ def inspect_bin(path):
                                 payload = member.read(min(info.file_size, 16 << 20) + 1)
                             budget += len(payload)
                             total += len(payload)
-                            entries.append(ModuleEntry(f"zip@{start:x}/{info.filename}", Kind.RESOURCE, "bin-member", payload=payload,
-                                size=len(payload), status=Status.EXTRACTED, content_type="image" if payload.startswith((b"\x89PNG", b"\xff\xd8\xff")) else "",
+                            entries.append(asset_entry(f"zip@{start:x}/{info.filename}", payload,
                                 notes="Embedded ZIP member; not written to disk or executed."))
                 if total + end - start > LIMIT:
                     warnings.append("Embedded payload budget reached; remaining candidates skipped.")
@@ -80,4 +80,29 @@ def inspect_bin(path):
             except (ValueError, OSError, zipfile.BadZipFile, RuntimeError, zlib.error) as exc:
                 warnings.append(f"{extension} signature at 0x{start:x}: {exc}")
                 count += 1
-    return "Binary signature inspection", entries, warnings, {"Scan bytes": str(len(data)), "Embedded candidates / members": str(len(entries)-1), "Limits": "64 MiB scan; PNG/JPEG/ZIP signatures only; not every binary format can be unpacked"}
+    # RIFF carries a reliable length; preview WAVE audio and WebP images.
+    at = 0
+    for _ in range(100):
+        start = data.find(b'RIFF', at)
+        if start < 0:
+            break
+        at = start + 4
+        if start + 12 > len(data) or data[start+8:start+12] not in (b'WAVE', b'WEBP'):
+            continue
+        length, = struct.unpack_from('<I', data, start + 4)
+        end = start + 8 + length
+        if length < 4 or end > len(data) or total + end - start > LIMIT:
+            continue
+        extension = 'wav' if data[start+8:start+12] == b'WAVE' else 'webp'
+        payload = data[start:end]
+        entries.append(asset_entry(f'{extension}@0x{start:x}.{extension}', payload,
+                       notes=f'RIFF asset at file offset 0x{start:x}; length validated.'))
+        total += len(payload)
+        at = end
+    count = len(entries)
+    if not count:
+        message = ('No supported embedded files were found. This binary may use a custom archive format, compression, '
+                   'or encryption. Random strings are not recovered source code. Raw bytes remain available for inspection.')
+        entries.append(asset_entry('Inspection report.txt', message.encode(), 'bin'))
+    entries.append(ModuleEntry("Raw binary", Kind.RESOURCE, "bin", payload=data, size=len(data), status=Status.EXTRACTED))
+    return "Binary signature inspection", entries, warnings, {"Scan bytes": str(len(data)), "Embedded candidates / members": str(count), "Limits": "64 MiB scan; PNG/JPEG/ZIP/WAVE/WebP signatures; custom/encrypted formats need a reader"}

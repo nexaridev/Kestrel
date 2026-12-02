@@ -30,8 +30,9 @@ from .module_tree import ModuleTree
 from .welcome import Welcome
 from .flow_view import FlowView
 
-MODES = ["Approx. Python", "Bytecode", 'Lua source', 'Lua bytecode', "Flow graph", "Hex / Bytes", "Strings / Imports", "Image preview", "C# source", "CIL instructions", "Metadata"]
+MODES = ["Approx. Python", "Bytecode", 'Lua source', 'Lua bytecode', 'Text / Code', "Flow graph", "Hex / Bytes", "Strings / Imports", "Image preview", 'Audio preview', "C# source", "CIL instructions", "Metadata"]
 MODE_KEYS = {
+    'Text / Code': 'text', 'Audio preview': 'audio',
     'Lua source':'lua', 'Lua bytecode':'lua-bytecode',
     "Metadata": "metadata",
     "Image preview": "image", "C# source": "csharp", "CIL instructions": "cil",
@@ -61,8 +62,12 @@ def available_modes(entry):
             modes.update({'Lua bytecode', 'Flow graph'})
     elif entry.container == 'dotnet-code':
         modes.update({'C# source', 'CIL instructions'})
-    elif entry.content_type == 'image':
+    elif entry.content_type in ('image', 'svg'):
         modes.add('Image preview')
+    elif entry.content_type == 'audio':
+        modes.add('Audio preview')
+    elif entry.content_type == 'text':
+        modes.add('Text / Code')
     elif entry.content_type == 'metadata':
         modes.add('Metadata')
     elif entry.kind not in (Kind.NATIVE, Kind.RESOURCE):
@@ -345,6 +350,7 @@ class MainWindow(QMainWindow):
         self.image_scroll.setWidgetResizable(True)
         self.image_scroll.setWidget(self.image_label)
         self.editor_stack.addWidget(self.image_scroll)
+        self.audio_preview = None
         center_layout.addWidget(self.editor_stack, 1)
 
         split = QSplitter(Qt.Horizontal)
@@ -793,6 +799,8 @@ class MainWindow(QMainWindow):
             if answer != QMessageBox.Yes:
                 return
         self.main_tabs.setCurrentIndex(0)
+        if self.audio_preview:
+            self.audio_preview.pause()
         self.workspace_stack.setCurrentIndex(1)
         self.banner.show()
         self.module_tabs.blockSignals(True)
@@ -867,6 +875,10 @@ class MainWindow(QMainWindow):
         self._prime_marshal()
         if result.format.startswith('Lua') and not self.current and self.entries:
             self.show_module(self.entries[0])
+        if result.format.startswith(('Bebras', 'Binary signature')) and not self.current and self.entries:
+            preferred = next((e for e in self.entries if e.kind == Kind.ENTRYPOINT), None)
+            preferred = preferred or next((e for e in self.entries if e.content_type in ('lua-source', 'text', 'image', 'svg', 'audio')), self.entries[0])
+            self.show_module(preferred)
         if self._pending_project:
             self._restore_project(self._pending_project)
             self._pending_project = None
@@ -970,10 +982,10 @@ class MainWindow(QMainWindow):
         self.module_tabs.blockSignals(False)
         self._refresh_tab_labels()
         choices = available_modes(entry)
-        default_mode = 'C# source' if entry.container == 'dotnet-code' else 'Image preview' if entry.content_type == 'image' else 'Metadata' if entry.content_type == 'metadata' else choices[0]
+        default_mode = 'C# source' if entry.container == 'dotnet-code' else 'Image preview' if entry.content_type in ('image', 'svg') else 'Audio preview' if entry.content_type == 'audio' else 'Text / Code' if entry.content_type == 'text' else 'Metadata' if entry.content_type == 'metadata' else choices[0]
         if entry.container == 'lua':
             default_mode = 'Lua source' if 'Lua source' in choices else 'Lua bytecode' if 'Lua bytecode' in choices else 'Hex / Bytes'
-        preferred_mode = self.tab_modes.get(self._entry_key(entry), default_mode if entry.container == 'dotnet-code' or entry.content_type in ('image', 'metadata') else self.mode.currentText())
+        preferred_mode = self.tab_modes.get(self._entry_key(entry), default_mode if entry.container == 'dotnet-code' or entry.content_type in ('image', 'svg', 'audio', 'text', 'metadata', 'lua-source') else self.mode.currentText())
         if entry.container == 'lua':
             preferred_mode = self.tab_modes.get(self._entry_key(entry), default_mode)
         self.mode.blockSignals(True)
@@ -1052,12 +1064,24 @@ class MainWindow(QMainWindow):
         self.mode_note.setVisible(bool(text))
 
     def _rerender(self) -> None:
+        if self.audio_preview:
+            self.audio_preview.pause()
         use_engine = bool(self.current and self.current.source is None and MODE_KEYS[self.mode.currentText()] == 'approx')
         self.engine_label.setVisible(use_engine)
         self.engine_selector.setVisible(use_engine)
         if not self.current:
             return
         self.hex_offset.setVisible(MODE_KEYS[self.mode.currentText()] == "hex")
+        if MODE_KEYS[self.mode.currentText()] == 'audio':
+            if self.audio_preview is None:
+                from .audio_preview import AudioPreview
+                self.audio_preview = AudioPreview(self)
+                self.editor_stack.addWidget(self.audio_preview)
+            self.editor_stack.setCurrentWidget(self.audio_preview)
+            self.audio_preview.set_entry(self.current)
+            self._set_mode_note('Original audio asset. Click Play to listen; no automatic playback.')
+            self._update_actions()
+            return
         if MODE_KEYS[self.mode.currentText()] == "hex":
             self.editor_stack.setCurrentIndex(0)
             self.hex_offset.blockSignals(True)
@@ -1083,7 +1107,10 @@ class MainWindow(QMainWindow):
             buffer.open(QIODevice.ReadOnly)
             reader = QImageReader(buffer)
             size = reader.size()
-            if size.isValid() and size.width() * size.height() <= 16_000_000:
+            if self.current.content_type == 'svg':
+                from .svg_preview import render_svg
+                image = render_svg(self.current.payload)
+            elif size.isValid() and size.width() * size.height() <= 16_000_000:
                 image = reader.read()
             else:
                 image = QImage()

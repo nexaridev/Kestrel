@@ -15,6 +15,7 @@ from .binary import inspect_pe
 from .carve import inspect_bin
 from .images import inspect_image
 from .lua import inspect_lua
+from .bebras import inspect_archive, companion_archives
 from .managed import decompile as decompile_managed
 from pathlib import Path
 
@@ -75,6 +76,12 @@ def analyze(path: str) -> AnalysisResult:
     res = AnalysisResult(path=path)
     arch = None
     try:
+        archive = inspect_archive(path)
+        if archive is not None:
+            res.format, res.entries, res.warnings, res.properties = archive
+            res.python_version = 'Not applicable'
+            res.version_evidence = 'Validated Bebras VFS directory and zlib stream; original assets'
+            return res
         lua = inspect_lua(path)
         if lua is not None:
             res.format, res.entries, res.warnings, res.properties = lua
@@ -100,6 +107,14 @@ def analyze(path: str) -> AnalysisResult:
                 if binary is None:
                     raise
                 res.format, res.entries, res.warnings, res.properties = binary
+                if res.format == 'Windows PE (native inspection)':
+                    companions = companion_archives(path)
+                    if companions:
+                        entries, warnings, properties = companions
+                        res.entries.extend(entries)
+                        res.warnings.extend(warnings)
+                        res.properties.update(properties)
+                        res.format = 'Bebras application (native host + Lua assets)'
                 res.python_version = "Not applicable"
                 res.version_evidence = "PE/CLR headers; no Python version inferred"
                 return res
@@ -216,6 +231,8 @@ class RenderTask(QRunnable):
 
     def _render(self) -> tuple[str, list[str]]:
         e = self.entry
+        if self.mode == 'text' and e.content_type == 'text':
+            return e.source or '', []
         if e.container == 'lua':
             from .lua import disassemble, scopes, value_text
             if self.mode == 'lua':
