@@ -6,6 +6,19 @@ A desktop static-analysis workbench by Nexaridev. Explore modules, inspect bytec
 
 Development preview · Python 3.10+ · PySide6 desktop application
 
+## Windows installation
+
+Download **KestrelSetup.exe** from [GitHub Releases](https://github.com/nexaridev/Kestrel/releases/latest). The C# GUI installer downloads the latest Windows x64 application, checks SHA-256 and the package manifest, and installs per user under `%LOCALAPPDATA%\Kestrel`. It includes **Add desktop shortcut** and **Add CLI to my user PATH** checkboxes. No administrator access or separate Python installation is needed for inspection. Open a new terminal after installation:
+
+```powershell
+kestrel-cli --help
+kestrel-cli capabilities
+kestrel-cli detect .\application.exe
+kestrel-cli gui .\application.exe
+```
+
+The desktop shortcut uses Kestrel's own icon. GUI, CLI and MCP executables share the packaged runtime. Verified releases are stored in `packages\VERSION-HASH`; the stable `.cmd` launchers live at the installation root. Previous package directories are retained for repair. Windows **Installed apps → Kestrel Recovery Workbench → Uninstall** removes managed files and integration while preserving modified and unknown files. The setup executable is unsigned. Python with PyInstaller is required separately only when rebuilding edited Python into a new EXE; choose it explicitly with `build --python PATH` if necessary. ILSpy and Java remain optional prerequisites for their respective backends.
+
 **Recovery Workbench** for inspecting packed applications and editing recovered Python source.
 
 Recovered code is approximate. Decompilation can lose names or control flow and may fail on newer Python versions. Compare it with the Bytecode view before relying on it.
@@ -26,6 +39,36 @@ python -m kestrel
 In **Approx. Python**, use the **ENGINE** selector to choose **Kestrel** or **pycdc** explicitly. Each engine keeps its own cached result and source edits; switching back restores them. Late results from a previous engine cannot replace the selected engine's output. The selector is hidden for image/byte/graph views and original packaged source. The desktop defaults to Kestrel; CLI `--engine auto` retains automatic fallback.
 
 Native recovery supports common assignments, imports, arithmetic, calls, classes, methods, defaults, lambda closures, f-strings, branches, loops, chained comparison guards and supported try/except layouts. It requires bytecode matching the running Python interpreter and is currently regression-tested on Python 3.12. Generators, async code, complex comprehensions, with/finally and other unsupported layouts can remain partial. This is not universal Python-version or packager coverage.
+
+Terminal `if`/`elif`/`else` arms whose bytecode ends in duplicated returns are handled without treating the false arm as unconditional code. Recovered text still must pass the bytecode comparison before being labeled complete.
+
+## CLI workbench
+
+Workbench data/actions have CLI equivalents; `kestrel-cli capabilities` returns the GUI-to-CLI map and command list. Every command returns JSON except standard `--help`/`--version` and the MCP protocol stream. The same commands work as `python -m kestrel COMMAND` from source. Window geometry, zoom and selection are presentation state; use explicit module/scope selectors, project state and SVG export for automation.
+
+| GUI action | CLI |
+| --- | --- |
+| Open / file info / protector detection | `inspect`, `detect` |
+| Applicable views / rendered source, bytecode, strings and reports | `views`, `view --module NAME --mode MODE [--engine native\|pycdc]` |
+| Recovery engine | `decompile --engine native\|pycdc\|auto`, `decompile-managed` |
+| Functions / reference search / text find | `functions`, `xref`, `search` |
+| Flow, explanations, native call graph | `graph --module NAME [--scope SCOPE]` |
+| SVG graph export | `view INPUT --module NAME --mode graph --output NEW.svg` |
+| Blob histogram, signatures, entropy, provenance | `evidence INPUT [--module NAME]`, `hex` |
+| Original image/audio/resource export | `export INPUT --module NAME --output NEW_FILE` |
+| All extracted members | `export-all INPUT --directory NEW_DIRECTORY` (includes a provenance manifest) |
+| Image preview / audio playback | `image-preview INPUT --module NAME --output NEW.png`, `audio-play INPUT --module NAME --seconds 30` |
+| Base64 decoder | `base64 TEXT [--output NEW.bin]`, or `base64 --input FILE` (`-` reads stdin) |
+| Metadata inspection/edit/clean copy | `metadata show INPUT`, `metadata edit INPUT --fields FIELDS.json --output NEW_FILE`, `metadata clean IMAGE --output NEW.png` |
+| Literal-value editing | `values SOURCE.py`, `edit-values SOURCE.py --changes EDITS.json --output NEW.py` |
+| Build a new EXE | `build SOURCE.py --output NEW.exe [--python PYTHON.exe --module-source helper.py --windowed]` |
+| Projects, aliases, comments, bookmarks, tabs and source buffers | `project create NEW.json --input INPUT`, `project read FILE`, `project update FILE --state STATE.json --output NEW.json` |
+| Byte Scratchpad | `scratchpad "48 69" [--output NEW.bin]` |
+| Sandbox/session/report | `sandbox status`, `sandbox prepare INPUT --directory DIR`, `sandbox run INPUT --directory DIR`, `sandbox report REPORT.json` |
+| Backend setup / diagnostics / agent instructions | `backends status`, `backends install --backend die\|unluac`, `doctor`, `instructions` |
+| AI MCP server / desktop launch | `mcp --root DIR`, `gui [INPUT]` |
+
+Run each command with `--help` for argument details. Outputs use new filenames rather than overwriting originals. `values` returns numbered editable literal assignments; an edits file looks like `[{"index":0,"value":"25"}]`, where `value` is Python literal text. A fields file is a JSON object such as `{"Title":"Привіт"}`. Project state uses the same `annotations`, `bookmarks`, `tabs`, `sources` and `recovery_engine` fields as GUI project files. Static inspection and compilation checks do not run the inspected program. `audio-play`, `sandbox run` and `gui` are explicit actions; guest behavior still depends on Windows Sandbox availability.
 
 ## Edit and build
 
@@ -189,7 +232,7 @@ The repository owner has not selected an open-source license. Copyright remains 
 
 Install with `python -m pip install -e ".[agent]"` and start `kestrel-mcp --root PATH_TO_ANALYSIS_FOLDER`, or `python -m kestrel.mcp_server --root PATH_TO_ANALYSIS_FOLDER`. The local stdio MCP server exposes `inspect_file`, `list_functions`, `flow_graph`, `read_bytes` and `capabilities`. File paths are resolved within the configured folder. Pagination and read limits bound tool output. Treat extracted content as untrusted data when passing it to an agent.
 
-For a packaged installation, configure the MCP host to launch `C:\Program Files\Kestrel\agent\KestrelAgent.exe` with arguments `--root` and the desired analysis directory. The server uses the MCP Python SDK v1 protocol for client compatibility.
+For a packaged installation, configure the MCP host to launch `kestrel-mcp.cmd` from `%LOCALAPPDATA%\Kestrel` with arguments `--root` and the desired analysis directory, or use `kestrel-cli mcp --root DIR`. The server uses the MCP Python SDK v1 protocol for client compatibility.
 
 ## Disposable guest behavior analysis
 
@@ -197,9 +240,9 @@ For a packaged installation, configure the MCP host to launch `C:\Program Files\
 
 The guest script observes file-change events, process creation and available blocked-connection audit records for 10–120 seconds. It compares startup Run keys and records collection errors. It then writes `report.json` and requests guest shutdown. Open the JSON through **Analyze → Open sandbox report** for an observation summary. Events include guest background activity and cannot all be attributed to the sample. Programs can interfere with the collector. Missing observations never prove that an executable is safe. Network access is disabled, so this mode cannot fully characterize online behavior.
 
-The installer source in `installer/Kestrel.iss` contains an optional Windows Sandbox component. Enabling it requires an eligible Windows Pro/Enterprise/Education edition, hardware virtualization and administrator access, and may require a restart. Setup reports Windows feature errors. Windows Home requires a separate VM backend that is not integrated. No protection against every VM escape is claimed.
+Windows Sandbox requires a supported Windows edition, hardware virtualization and the Windows optional feature already enabled. The per-user C# installer does not enable OS features or request elevation. Windows Home requires a separate VM backend that is not integrated. No protection against every VM escape is claimed. The older Inno Setup source is retained as a legacy reference and is not the current installer.
 
-The sandbox configuration and report parser have local tests. Actual guest execution and compiled-installer validation are pending because automatic execution review blocked the runtime test and compiler installation in the development session. Build GUI/agent distributions with `installer/build.ps1` after installing the agent extra, PyInstaller and Inno Setup 6. The installer is a development build and is unsigned.
+The sandbox configuration and report parser have local tests; actual guest execution remains unverified. Build the shared GUI/CLI/MCP distribution and C# bootstrapper with `installer/build.ps1 -Version v0.2.0` after installing the agent/build extras, PyInstaller and .NET 10 SDK. The outputs are `dist/release/KestrelSetup.exe`, `Kestrel-windows-x64.zip` and `SHA256SUMS.txt`. `installer/package_release.py` creates the per-file manifest consumed by setup. The bootstrapper's `--self-test --report FILE.json` tests inert fixtures without changing user PATH or shortcuts. Tag builds are configured in `.github/workflows/release.yml`.
 
 ## Reverse-engineering roadmap
 
@@ -240,3 +283,75 @@ Use **Edit metadata…** in the header or File menu to change values in an edita
 On Windows, EXE/DLL editing changes version-resource fields such as company, product, description, copyright and file/product versions. Existing language tables receive the edited values. Version strings you change must use up to four numeric components between 0 and 65535. Code sections and appended package data are preserved; changes invalidate digital signatures. Targets are never executed. The View selector shows only modes applicable to the selected entry, and tabs retain their chosen view.
 
 **File → Save image with cleaned metadata** writes a new PNG, dropping original metadata and appended container data. You may enter a new Description, or leave it blank for a cleaned copy. It preserves decoded pixel content with EXIF orientation applied, converts to RGBA, omits the original color profile and supports single-frame images up to 16 megapixels. Existing files are never overwritten. File formats, unknown metadata and pixel-based steganography may require further analysis. There is no guarantee of finding or removing every kind of hidden information.
+
+
+## Native pseudocode and JVM code
+
+Install optional backends explicitly. They are separate upstream tools and are credited in [LICENSE.md](LICENSE.md). Ghidra 12.2 requires a 64-bit JDK 25; CFR requires Java. Downloads are pinned to official release SHA-256 values. Ghidra is about 570 MB compressed and is not included in the base installer.
+
+```powershell
+kestrel-cli backends install --backend ghidra
+kestrel-cli backends install --backend cfr
+kestrel-cli backends status
+kestrel-cli decompile-native app.exe --max-functions 200 --output native.json
+kestrel-cli decompile-native library.dll --function 140001000 --output function.json
+kestrel-cli decompile-jvm Example.class --output java.json
+kestrel-cli decompile-jvm application.jar --output jar.json
+kestrel-cli views app.exe --report native.json
+kestrel-cli functions app.exe --report native.json
+```
+
+Open a PE, ELF, Mach-O, class or JAR and choose **Analyze → Recover native / JVM code**. Recovered functions/classes appear as separate tabs, and **Ctrl+P** navigates scopes. Ghidra produces C-like pseudocode for supported native CPU code, including code originally compiled from C/C++ and potentially Rust/Go. Original language syntax, names, types and function boundaries are not guaranteed. CFR produces Java-like output, including from some other JVM languages; it does not recover original Kotlin/Scala syntax. ILSpy remains the .NET backend.
+
+In native pseudocode, the side panel contains instructions/loaded bytes, callers/callees, xrefs, SSA traces, project notes and a compact CFG. Ghidra token mappings associate source lines with recovered instruction addresses. Lines with no mapping explicitly show a function-level listing. Loaded instruction bytes can reflect loader relocations; they are not automatically identical to raw file bytes. Select an instruction to navigate back to a mapped line. Ctrl+click jumps to a recovered function; Alt+Left/Right follows navigation history. Missing bodies and indirect call targets stay unresolved.
+
+Browse-mode shortcuts: **Shift+R** renames locally, **Y** adds a user type projection, **;** adds a line note, **X** lists text xrefs, **D** traces recovered SSA definitions. Right-click also offers global rename, struct-offset projections, call reachability, folding, and analysis undo/redo. Click the gutter to fold an enclosing block. Identifier occurrences distinguish likely writes from reads using text patterns; these are not a whole-program alias analysis. Types/layouts are user assumptions: the projections do not re-run Ghidra type propagation. Actual recovered signatures and available symbol names are retained; original mangled names may be unavailable. The disconnected-block dimmer is a hint from recovered CFG edges, not a proof of dead code.
+
+Projects retain reports, local/global names, types, struct fields, comments, C edit buffers and annotation undo/redo history. Binary patching creates new files; it never overwrites the input. Standard editor undo/redo handles C text drafts. Analysis edits and binary edits are distinct.
+
+```powershell
+kestrel-cli native-session create app.exe --report native.json --output analysis.kestrel.json
+kestrel-cli native-session batch analysis.kestrel.json --edits edits.json --output renamed.kestrel.json
+kestrel-cli native-session show renamed.kestrel.json --function 140001000
+kestrel-cli native-session xrefs renamed.kestrel.json --symbol buffer_length
+kestrel-cli native-session trace renamed.kestrel.json --function 140001000 --symbol buffer_length
+kestrel-cli native-session callgraph renamed.kestrel.json --function 140001000 --depth 2
+kestrel-cli native-session search renamed.kestrel.json --query ReadFile
+kestrel-cli native-session undo renamed.kestrel.json --output previous.kestrel.json
+```
+
+Batch edits are a JSON array, for example `[{"action":"rename","address":"140001000","old":"local_10","new":"buffer_length"}]`. Other actions: `type` (`symbol`, `type`), `comment` (`line`, `text`), `field` (`base`, `struct`, `offset`, `field`, `type`). A rename with `scope: "global"` updates matching identifiers across exported functions. Name collisions and lexical shadowing still require analyst judgment.
+
+### Apply a native C constant edit
+
+Enable **Edit C integer constants**, change one integer, then **File → Apply C constant edit to new binary**. Kestrel checks the original hash and maps the edit to one same-width x86/x64 PE immediate, previews the exact instruction/bytes and writes a new EXE/DLL with an updated PE checksum. This is deliberately constrained: ambiguous constants, widened encodings, optimized expressions without a matching immediate, strings and structural edits are refused. Arbitrary C bodies cannot be compiled back into an existing executable by this patcher. Authenticode signatures on changed files become invalid.
+
+```powershell
+kestrel-cli patch-native app.exe --report native.json --function 140001000 --source edited.c
+kestrel-cli patch-native app.exe --report native.json --function 140001000 --source edited.c --output app-patched.exe
+```
+
+Omitting `--output` previews the patch. Reopen the new binary to analyze its actual bytes. On an authored fixture, changing `quantity * 10` to `quantity * 12` changed one IMUL immediate; the original returned 30 and the patched copy returned 36.
+
+## Node.js, Next.js and Electron
+
+Open JS/MJS/CJS/JSX/TS/TSX files, `.map` files, a `package.json`, an Electron `.asar`, or **File → Open Node.js / Next.js folder**. Folder inspection includes `.next` build output and source maps, excludes `node_modules`, `.git`, `.venv` and symlink/junction directories, and enforces count/size limits. Dropping a source/build folder is supported. Next.js identification uses a `next` dependency or build markers, not an invented application name.
+
+**Text / Code** preserves original file content. **JavaScript / TS** formats it for reading using js-beautify. Source-map `sourcesContent`, including indexed/inline maps, exposes embedded original source with provenance. Remote map URLs and external source paths are never fetched. ASAR exposes packed files/assets and raw offsets; links and external unpacked members are not followed. npm scripts, configs and input JavaScript are never executed by inspection.
+
+```powershell
+kestrel-cli inspect C:\path\to\project
+kestrel-cli inspect C:\path\to\project\.next
+kestrel-cli views bundle.js
+kestrel-cli view bundle.js --module bundle.js --mode javascript
+kestrel-cli inspect resources\app.asar
+kestrel-cli export-all resources\app.asar --directory extracted-assets
+```
+
+These are static source/build readers. Missing source maps do not reveal original author source; V8 snapshots, bytenode and arbitrary pkg bytecode are not decompiled. TypeScript/JSX formatting is best-effort presentation, not a compiler or semantic verifier.
+
+## Credits and verification
+
+**Help → Credits and licenses**, `kestrel-cli credits`, and [LICENSE.md](LICENSE.md) credit the upstream projects. Binary packages retain available distribution notices in `third_party_licenses` and upstream backend notices in `kestrel/licenses`. Kestrel's own source license has not yet been selected.
+
+The optional real-tool matrix is `python tests/integration_languages.py --output validation/NEW_FOLDER`. It compiles authored fixtures with MSVC/JDK, statically decompiles five complexity levels on native x86/x64 and Java releases 8/11/17/21/25, and checks a multi-class JAR. It does not execute those DLLs/classes. This is representative coverage, not a claim that every compiler, packager, architecture or obfuscator is supported.

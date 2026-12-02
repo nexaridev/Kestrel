@@ -38,6 +38,12 @@ def inspect_image(path):
         data=path.read_bytes()
         stat=path.stat()
         warnings=[]
+        if image.format=='PNG':
+            if image.width*image.height<=MAX_PIXELS:
+                try:image.load()  # PNG text may legally follow the IDAT stream.
+                except (OSError,ValueError,SyntaxError) as exc:warnings.append('Trailing PNG metadata could not be decoded: '+str(exc))
+            else:
+                warnings.append('Trailing PNG text decode skipped above the 16-megapixel limit; raw chunks remain available.')
         metadata={"format":image.format,"width":image.width,"height":image.height,"mode":image.mode,
             "frames":getattr(image,'n_frames',1),"file_bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),
             "modified_utc":datetime.fromtimestamp(stat.st_mtime,timezone.utc).isoformat(),"image_info":readable(image.info)}

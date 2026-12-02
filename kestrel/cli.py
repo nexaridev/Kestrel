@@ -17,7 +17,7 @@ from .core.flow import control_flow, scopes
 
 
 def compatible_code(entry):
-    if entry.content_type == 'native-graph':
+    if entry.content_type in ('native-graph', 'native-cfg'):
         return entry.code
     if entry.container == 'lua':
         if entry.code is None:
@@ -34,7 +34,9 @@ def compatible_code(entry):
 
 
 def main(argv=None):
+    from . import __version__
     parser = argparse.ArgumentParser(description="Kestrel static inspection CLI (JSON output; never executes package entrypoints)")
+    parser.add_argument('--version',action='version',version='Kestrel '+__version__)
     commands = parser.add_subparsers(dest="command", required=True)
     smoke = commands.add_parser("selftest", help="Test inspection and graph generation with a fixed harmless sample")
     smoke.add_argument("--build", action="store_true", help="Also build and run only the fixed generated sample")
@@ -67,9 +69,16 @@ def main(argv=None):
             sub.add_argument("--scope", default="<module>", help="Scope path (listed in graph output)")
     check = commands.add_parser("check-source", help="Compile source to bytecode for syntax validation only; never execute it")
     check.add_argument("path")
+    from . import cli_workbench
+    cli_workbench.configure(commands)
     args = parser.parse_args(argv)
     try:
-        if args.command == "selftest":
+        if args.command=='mcp':
+            cli_workbench.run(args)
+            return 0
+        if args.command in cli_workbench.COMMANDS:
+            output={'ok':True,**cli_workbench.run(args)}
+        elif args.command == "selftest":
             from .core.smoke import selftest
             output = selftest(args.build)
         elif args.command == "decompile-managed":
@@ -92,8 +101,9 @@ def main(argv=None):
                 {'format': 'Lua', 'support': 'source text; standard 5.1–5.4 chunk functions, bytecode, constants and flow; optional unluac source recovery'},
                 {"format": "zipapp / PEX / wheel / egg / ZIP", "support": "ZIP members and original-source inspection; nested archives remain resources"},
                 {"format": ".NET managed PE", "support": "C# / CIL through optional ILSpy; metadata, hex and strings"},
-                {"format": "Native Windows PE", "support": "headers, raw sections, hex and strings; no native decompilation"}],
-                "binary_inspection": "Bebras VFS named assets and automatic companion archives; otherwise bounded PNG/JPEG/ZIP/WAVE/WebP carving, text/image/audio views",
+                {"format": "Native Windows PE", "support": "PE / ELF / Mach-O: optional Ghidra C-like pseudocode, functions and basic-block flow; inferred names/types"}],
+                "jvm": "Optional CFR Java-like source for class/JAR files; Java, Kotlin and Scala compiled bytecode",
+                "binary_inspection": "Length-prefixed zlib VFS named assets and automatic companion archives; otherwise bounded PNG/JPEG/ZIP/WAVE/WebP carving, text/image/audio views",
                 "not_implemented": ["Nuitka reconstruction", "cx_Freeze reconstruction", "py2exe reconstruction", "arbitrary executable patching"],
                 "coverage_note": "Support is format-specific; this is not a claim that every Python packager/version has been tested."}
         elif args.command == "hex":
@@ -203,7 +213,7 @@ def main(argv=None):
                     print(json.dumps(output, ensure_ascii=True))
                     return 0 if source is not None else 1
                 available = dict(scopes(code))
-                if matches[0].container == 'lua' and args.scope == '<module>':
+                if (matches[0].container == 'lua' or matches[0].content_type=='native-graph') and args.scope == '<module>':
                     args.scope = next(iter(available))
                 if args.scope not in available:
                     raise ValueError("Unknown scope. Available scopes: " + ", ".join(available))
@@ -211,7 +221,7 @@ def main(argv=None):
                           "scopes": list(available), **control_flow(available[args.scope])}
         print(json.dumps(output, ensure_ascii=True))
         return 0
-    except (OSError, ValueError, TypeError, SyntaxError, EOFError, subprocess.TimeoutExpired) as exc:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, ImportError, SyntaxError, EOFError, subprocess.TimeoutExpired) as exc:
         error = {"ok": False, "error": type(exc).__name__, "message": str(exc)}
         if isinstance(exc, SyntaxError):
             error.update(line=exc.lineno, column=exc.offset)

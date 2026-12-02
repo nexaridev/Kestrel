@@ -1,0 +1,52 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (for example v0.2.0)
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: |
+          python -m venv .venv
+          ./.venv/Scripts/python.exe -m pip install -e ".[agent,build]"
+          ./.venv/Scripts/python.exe -X faulthandler tests/run_suite.py
+          ./.venv/Scripts/python.exe -m kestrel.die_setup
+          ./.venv/Scripts/python.exe -m kestrel.lua_setup
+      - name: Build application and C# installer
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: ./installer/build.ps1 -Version $env:RELEASE_TAG
+      - name: Test standalone CLI and installer
+        shell: pwsh
+        run: |
+          ./dist/Kestrel/kestrel-cli.exe --version
+          ./dist/Kestrel/kestrel-cli.exe selftest
+          $testRun = Start-Process ./dist/release/KestrelSetup.exe -ArgumentList '--self-test --report installer-test.json' -Wait -PassThru -WindowStyle Hidden
+          if ($testRun.ExitCode -ne 0) { throw 'Installer self-test failed' }
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        shell: pwsh
+        run: |
+          gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:RELEASE_TAG dist/release/KestrelSetup.exe dist/release/Kestrel-windows-x64.zip dist/release/SHA256SUMS.txt --clobber
+          } else {
+            gh release create $env:RELEASE_TAG dist/release/KestrelSetup.exe dist/release/Kestrel-windows-x64.zip dist/release/SHA256SUMS.txt --title "Kestrel $env:RELEASE_TAG" --generate-notes
+          }

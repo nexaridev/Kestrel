@@ -22,6 +22,9 @@ BLOCK_COLORS = {
 
 
 def block_style(block):
+    if block.get('category') in BLOCK_COLORS:
+        category = block['category']
+        return category, *BLOCK_COLORS[category]
     operations = {item["opname"] for item in block["instructions"]}
     label = block.get("label", "")
     if operations & {"PUSH_EXC_INFO", "CHECK_EXC_MATCH", "CHECK_EG_MATCH", "POP_EXCEPT", "RERAISE", "RAISE_VARARGS"} or label.startswith("except "):
@@ -127,6 +130,9 @@ class FlowView(QWidget):
         self._entry = entry
         self.color_legend.setText('Nodes: purple static call targets · function boundaries guessed · import names from PE table' if entry.content_type=='native-graph' else 'Blocks: red exception · blue condition · green loop · purple call · cyan return · amber data · gray bookkeeping')
         self.presentation.setItemText(1,'Static targets' if entry.content_type=='native-graph' else 'Bytecode')
+        if entry.content_type == 'native-cfg':
+            self.color_legend.setText('Native flow: blue condition · cyan terminal block · amber data · inferred static analysis')
+            self.presentation.setItemText(1, 'Native instructions')
         self.selector.blockSignals(True)
         self.selector.clear()
         self._scopes = scopes(entry.code) if entry.code is not None else []
@@ -152,8 +158,8 @@ class FlowView(QWidget):
         if node not in self._blocks:
             return
         self._items[node].setPen(QPen(QColor("#ffffff"),3))
-        native = self._entry is not None and self._entry.content_type=='native-graph'
-        self.details.setPlainText(("NATIVE CALLS (static; function boundaries guessed)\n" if native else "PLAIN ENGLISH (local, best effort)\n") + "\n".join(self._explanations.get(node, [])) + ("\n\nSTATIC TARGETS\n" if native else "\n\nBYTECODE\n") + "\n".join(self._lines(self._blocks[node])))
+        native = self._entry is not None and self._entry.content_type in ('native-graph', 'native-cfg')
+        self.details.setPlainText(("NATIVE ANALYSIS (static; inferred control flow)\n" if native else "PLAIN ENGLISH (local, best effort)\n") + "\n".join(self._explanations.get(node, [])) + ("\n\nSTATIC TARGETS\n" if native else "\n\nBYTECODE\n") + "\n".join(self._lines(self._blocks[node])))
         self.block_picked.emit(node)
 
     def fit(self):
@@ -188,6 +194,8 @@ class FlowView(QWidget):
         painter.end()
 
     def _lines(self, block):
+        if self._entry and self._entry.content_type == 'native-cfg':
+            return [block['label']] + [i['opname'] for i in block['instructions']]
         return [f"BLOCK {block['id']:04d}"] + [f"{i['offset']:04d}  {i['opname']} {i['argument']}" for i in block['instructions']]
 
     def _draw(self):

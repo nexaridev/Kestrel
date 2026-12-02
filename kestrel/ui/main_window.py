@@ -30,8 +30,10 @@ from .module_tree import ModuleTree
 from .welcome import Welcome
 from .flow_view import FlowView
 
-MODES = ["Approx. Python", "Bytecode", 'Lua source', 'Lua bytecode', 'Text / Code', 'File detection', 'Blob evidence', "Flow graph", "Hex / Bytes", "Strings / Imports", "Image preview", 'Audio preview', "C# source", "CIL instructions", "Metadata"]
+MODES = ["Approx. Python", "JavaScript / TS", "C pseudocode", "Java source", "Bytecode", 'Lua source', 'Lua bytecode', 'Text / Code', 'File detection', 'Blob evidence', "Flow graph", "Hex / Bytes", "Strings / Imports", "Image preview", 'Audio preview', "C# source", "CIL instructions", "Metadata"]
 MODE_KEYS = {
+    "JavaScript / TS": "javascript",
+    "C pseudocode": "pseudocode", "Java source": "java",
     'File detection':'detection', 'Blob evidence':'blob',
     'Text / Code': 'text', 'Audio preview': 'audio',
     'Lua source':'lua', 'Lua bytecode':'lua-bytecode',
@@ -56,9 +58,17 @@ COPYRIGHT = "Copyright (c) 2026 Nexaridev - Kestrel"
 
 def available_modes(entry):
     modes = {'Hex / Bytes', 'Strings / Imports'}
+    if entry.content_type == 'text' and Path(entry.name).suffix.lower() in ('.js','.mjs','.cjs','.jsx','.ts','.tsx'):
+        modes.add('JavaScript / TS')
     if entry.payload:
         modes.add('Blob evidence')
-    if entry.container == 'lua':
+    if entry.container == 'native-code':
+        modes.add('C pseudocode')
+    elif entry.container == 'jvm-code':
+        modes.add('Java source')
+    elif entry.content_type == 'native-cfg':
+        modes = {'Flow graph'}
+    elif entry.container == 'lua':
         if entry.content_type == 'lua-source' or entry.code is not None and entry.code.main:
             modes.add('Lua source')
         if entry.code is not None:
@@ -147,6 +157,10 @@ class MainWindow(QMainWindow):
         self.tab_modes: dict[tuple[str, str], str] = {}
         self.bookmarks = {}
         self.annotations = {}
+        self.native_workspace_state = {}
+        self.native_edits = {}
+        self.language_reports = []
+        self.identifier_aliases = {}
         self._pending_project = None
 
         self._create_actions()
@@ -171,12 +185,15 @@ class MainWindow(QMainWindow):
         self.menus = QMenuBar()
         file_menu = self.menus.addMenu("&File")
         file_menu.addAction(self.open_action)
+        file_menu.addAction('Open Node.js / Next.js folder...', self._open_js_folder)
         file_menu.addAction("Save analysis project...", self._save_project)
         file_menu.addAction("Open analysis project...", self._open_project)
         file_menu.addSeparator()
         file_menu.addAction(self.save_action)
         file_menu.addAction(self.save_as_action)
         file_menu.addAction(self.build_action)
+        self.patch_native_action = file_menu.addAction('Apply C edit...', self._patch_native)
+        self.patch_native_action.setEnabled(False)
         file_menu.addAction(self.save_lua_action)
         file_menu.addAction('Advanced build from saved Python…', self.build_saved_python)
         file_menu.addSeparator()
@@ -212,12 +229,15 @@ class MainWindow(QMainWindow):
         bookmarks.setShortcut(QKeySequence("Ctrl+B"))
         bookmarks.triggered.connect(self._show_bookmarks)
         analyze_menu = self.menus.addMenu("&Analyze")
+        analyze_menu.addAction('Recover native / JVM code...', self._recover_language)
+        analyze_menu.addAction('Rename pseudocode identifier...', self._rename_identifier)
         analyze_menu.addAction('Base64 decoder…', self._open_base64_decoder)
         sandbox_action = analyze_menu.addAction("Run in Windows Sandbox...")
         sandbox_action.triggered.connect(self._run_sandbox)
         report_action = analyze_menu.addAction("Open sandbox report...")
         report_action.triggered.connect(self._open_sandbox_report)
         help_menu = self.menus.addMenu("&Help")
+        help_menu.addAction('Credits and licenses...', self._show_credits)
         about = help_menu.addAction("About Kestrel")
         about.triggered.connect(self._about_kestrel)
 
@@ -266,7 +286,7 @@ class MainWindow(QMainWindow):
         self.banner.setObjectName("warning")
         self.banner.setWordWrap(True)
 
-        self.status = QLabel("Ready to explore a Python package.")
+        self.status = QLabel("Ready to inspect a package or binary.")
         self.status.setObjectName("status")
 
         self.tree = ModuleTree(self.show_module)
@@ -347,7 +367,12 @@ class MainWindow(QMainWindow):
         center_layout.addWidget(self.mode_note)
         center_layout.addWidget(self.find_bar)
         self.editor_stack = QStackedWidget()
-        self.editor_stack.addWidget(self.view)
+        from .pseudocode_tools import PseudocodeTools
+        self.pseudo_tools = PseudocodeTools(self)
+        self.code_splitter = QSplitter(Qt.Horizontal)
+        self.code_splitter.addWidget(self.view); self.code_splitter.addWidget(self.pseudo_tools.panel)
+        self.code_splitter.setSizes([650, 340]); self.code_splitter.setStretchFactor(0, 2)
+        self.editor_stack.addWidget(self.code_splitter)
         self.flow_view = FlowView()
         self.flow_view.block_picked.connect(lambda offset: self.status.setText(f"Selected static node/address {offset:#x}. See the graph details for evidence." if self.current and self.current.content_type=='native-graph' else f"Selected bytecode block at offset {offset}. Switch to Bytecode for its instructions."))
         self.editor_stack.addWidget(self.flow_view)
@@ -384,9 +409,12 @@ class MainWindow(QMainWindow):
             brand_row.addWidget(icon_label)
         brand_row.addWidget(brand)
         brand_row.addWidget(brand_tag)
-        for action in (self.open_action, self.save_action, self.values_action, self.build_action):
+        for action in (self.open_action, self.save_action, self.values_action, self.build_action, self.patch_native_action):
             button = QToolButton()
             button.setDefaultAction(action)
+            action.changed.connect(lambda b=button, a=action: b.setVisible(a.isVisible()))
+            if action is self.patch_native_action:
+                button.setText('Apply C edit')
             brand_row.addWidget(button)
         summary_button = QPushButton("File info")
         summary_button.clicked.connect(self._show_package_properties)
@@ -445,6 +473,80 @@ class MainWindow(QMainWindow):
         self.find_escape.setContext(Qt.WidgetWithChildrenShortcut)
         self.find_escape.activated.connect(self._close_find)
 
+    def _open_js_folder(self):
+        path = QFileDialog.getExistingDirectory(self, 'Open JavaScript project or .next build folder')
+        if path:
+            self.open_file(path)
+
+    def _patch_native(self):
+        if not self.current or self.current.container != 'native-code':
+            return
+        from ..core.native_patch import plan, apply
+        try:
+            report = next(r for r in self.language_reports if r['backend'] == 'Ghidra')
+            patch = plan(self.loaded_result.path, report, self.current.provenance['function'], self.view.toPlainText(), self.current.source)
+            site = patch['patch']
+            review = f"{site['address']}: {site['instruction_before']} → {site['instruction_after']}\nFile offset {site['file_offset']:#x}: {site['before']} → {site['after']}\n\n{patch['warning']}"
+            answer = QMessageBox.question(self, 'Review native constant patch', review, QMessageBox.Save | QMessageBox.Cancel, QMessageBox.Cancel)
+            if answer != QMessageBox.Save:
+                return
+            original = Path(self.loaded_result.path)
+            output, _ = QFileDialog.getSaveFileName(self, 'Save patched binary copy', str(original.with_name(original.stem + '-patched' + original.suffix)), 'Binary files (*.exe *.dll);;All files (*)')
+            if not output:
+                return
+            result = apply(patch, output)
+            self.status.setText('Patched copy saved: ' + result['output'] + '. Reopen it to refresh analysis.')
+        except (ValueError, OSError, StopIteration) as exc:
+            QMessageBox.warning(self, 'Native edit could not be applied', str(exc))
+
+    def _show_credits(self):
+        from PySide6.QtWidgets import QDialog, QTextBrowser
+        from ..core.credits import credits
+        dialog = QDialog(self); dialog.setWindowTitle('Kestrel — Credits and licenses'); dialog.resize(850, 620)
+        layout = QVBoxLayout(dialog); browser = QTextBrowser(); browser.setOpenExternalLinks(True)
+        info = credits()
+        browser.setMarkdown(info['credits'] + '\n\n' + '\n\n'.join('## ' + name + '\n\n```text\n' + text + '\n```' for name, text in info['licenses'].items()))
+        layout.addWidget(browser); dialog.exec()
+
+    def _recover_language(self):
+        if not self.loaded_result:
+            return
+        from .language_dialog import LanguageDialog
+        dialog = LanguageDialog(self.loaded_result.path, self)
+        if dialog.exec() and dialog.report:
+            self._add_language_report(dialog.report)
+
+    def _add_language_report(self, report):
+        from ..core.language_backends import report_entries
+        from ..core.project import fingerprint
+        if not self.loaded_result or report.get('sha256') != fingerprint(self.loaded_result.path):
+            raise ValueError('Recovered report does not match the open input')
+        self.language_reports = [r for r in self.language_reports if r.get('backend') != report.get('backend')]
+        self.language_reports.append(report)
+        entries = report_entries(report, self.identifier_aliases, self.native_workspace_state)
+        self._render_generation += 1
+        self.cache.clear()
+        containers = {e.container for e in entries}
+        self.entries[:] = [e for e in self.entries if e.container not in containers]
+        self.entries.extend(entries)
+        replacements = {self._entry_key(e): e for e in entries}
+        for index in range(self.module_tabs.count()):
+            old = self.module_tabs.tabData(index)
+            replacement = replacements.get(self._entry_key(old))
+            if replacement is None and old.container in ('native-code','native-cfg'):
+                replacement = next((e for e in entries if e.container == old.container and e.provenance.get('function') == old.provenance.get('function')), None)
+            if replacement:
+                self.module_tabs.setTabData(index, replacement)
+        blocked = self.tree.blockSignals(True)
+        self.tree.set_entries(self.entries)
+        self.tree.blockSignals(blocked)
+        if entries:
+            self.show_module(entries[0])
+        self.status.setText(f'Recovered {len(report.get("functions", report.get("classes", [])))} scopes. Ctrl+P: functions. Save an analysis project to retain names and results.')
+
+    def _rename_identifier(self):
+        self.pseudo_tools.rename()
+
     def _save_project(self):
         if not self.loaded_result:
             return
@@ -462,6 +564,10 @@ class MainWindow(QMainWindow):
                 for engine, buffers in {**{e:s['buffers'] for e,s in self._engine_states.items()}, self._recovery_engine:self.source_buffers}.items()
                 for k,v in buffers.items()],
             "recovery_engine": self._recovery_engine,
+            "language_reports": self.language_reports,
+            "native_workspace": self.native_workspace_state,
+            "native_edits": [dict(container=k[0], name=k[1], text=v) for k,v in self.native_edits.items()],
+            "identifier_aliases": self.identifier_aliases,
         }
         if Path(path).resolve() == Path(self.loaded_result.path).resolve():
             QMessageBox.warning(self, "Choose another file", "Save the analysis project to a new path.")
@@ -488,6 +594,11 @@ class MainWindow(QMainWindow):
     def _restore_project(self, document):
         entries={self._entry_key(e):e for e in self.entries}
         state=document['state']
+        self.native_workspace_state = state.get('native_workspace', {})
+        self.identifier_aliases = state.get('identifier_aliases', {})
+        for report in state.get('language_reports', []):
+            self._add_language_report(report)
+        entries={self._entry_key(e):e for e in self.entries}
         selected_engine = state.get('recovery_engine', 'native')
         if selected_engine in ('native', 'pycdc'):
             self.engine_selector.setCurrentIndex(self.engine_selector.findData(selected_engine))
@@ -495,6 +606,10 @@ class MainWindow(QMainWindow):
             key=(item.get('container'),item.get('name'))
             if key in entries:
                 self.annotations[key]={"alias":str(item.get('alias','')), "comment":str(item.get('comment',''))}
+        for item in state.get('native_edits', []):
+            key=(item.get('container'),item.get('name'))
+            if key in entries and isinstance(item.get('text'),str):
+                self.native_edits[key]=item['text']
         for item in state.get('sources',[]):
             key=(item.get('container'),item.get('name'))
             if key in entries and isinstance(item.get('text'),str):
@@ -543,10 +658,14 @@ class MainWindow(QMainWindow):
             return
         targets=[]
         for entry in self.entries:
-            if entry.content_type == 'native-graph':
+            if entry.container in ('native-code', 'jvm-code') or entry.content_type == 'text' and Path(entry.name).suffix.lower() in ('.js','.mjs','.cjs','.jsx','.ts','.tsx'):
+                if query in (entry.source or ''):
+                    targets.append((entry.name, (entry, 'C pseudocode' if entry.container == 'native-code' else 'Java source' if entry.container == 'jvm-code' else 'JavaScript / TS', '')))
+                continue
+            if entry.content_type in ('native-graph', 'native-cfg'):
                 for block in entry.code.graph['blocks']:
                     if query in block['label'] or any(query in text for text in block['explanation']):
-                        targets.append((block['label'],(entry,'Flow graph','Native calls (guessed)')))
+                        targets.append((block['label'],(entry,'Flow graph',entry.code.graph.get('scope','Native calls (guessed)'))))
                 continue
             if entry.code is None:
                 continue
@@ -588,6 +707,12 @@ class MainWindow(QMainWindow):
         from .navigator import Navigator
         targets = []
         for entry in self.entries:
+            if entry.content_type == 'text' and Path(entry.name).suffix.lower() in ('.js','.mjs','.cjs','.jsx','.ts','.tsx'):
+                from ..core.javascript import symbols
+                for symbol in symbols(entry.source or ''):
+                    targets.append((f"{entry.name} / {symbol['name']} (line {symbol['line']}; guessed)", (entry, 'JavaScript / TS', '')))
+            if entry.container in ("native-code", "jvm-code"):
+                targets.append((entry.name, (entry, "C pseudocode" if entry.container == "native-code" else "Java source", "")))
             if entry.code is not None:
                 if entry.container == 'lua' and not entry.code.main:
                     continue
@@ -676,7 +801,7 @@ class MainWindow(QMainWindow):
     def eventFilter(self, watched, event):
         if event.type() in (QEvent.DragEnter, QEvent.DragMove, QEvent.Drop) and isinstance(watched, QWidget) and (watched is self or self.isAncestorOf(watched)):
             urls = event.mimeData().urls()
-            if len(urls) == 1 and urls[0].isLocalFile() and Path(urls[0].toLocalFile()).is_file():
+            if len(urls) == 1 and urls[0].isLocalFile() and Path(urls[0].toLocalFile()).exists():
                 event.acceptProposedAction()
                 if event.type() == QEvent.Drop:
                     self.open_file(urls[0].toLocalFile())
@@ -703,6 +828,7 @@ class MainWindow(QMainWindow):
         self.find_action.triggered.connect(lambda: self._open_find())
         self.find_input.returnPressed.connect(self._find_text)
         self.find_input.textChanged.connect(lambda: self.find_result.clear())
+        self.find_input.textChanged.connect(self.view.set_search_term)
         self.find_previous.clicked.connect(lambda: self._find_text(backward=True))
         self.find_next.clicked.connect(self._find_text)
         self.find_close.clicked.connect(self._close_find)
@@ -710,7 +836,7 @@ class MainWindow(QMainWindow):
     def _set_global_properties(self) -> None:
         self.meta.set_properties("Properties", [
             ("Application", "Kestrel"),
-            ("Purpose", "Python package explorer"),
+            ("Purpose", "Recovery workbench"),
             ("Status", "No executable loaded"),
         ])
 
@@ -727,7 +853,7 @@ class MainWindow(QMainWindow):
         )
 
     def _set_editor_text(self, text: str, editable: bool) -> None:
-        self.view.highlighter.set_language('lua' if self.current and self.current.container == 'lua' else 'python')
+        self.view.highlighter.set_language('lua' if self.current and self.current.container == 'lua' else 'c' if self.current and self.current.container in ('native-code','jvm-code') else 'javascript' if self.current and Path(self.current.name).suffix.lower() in ('.js','.mjs','.cjs','.jsx','.ts','.tsx') else 'python')
         self._loading_editor = True
         self.view.setReadOnly(not editable)
         self.view.setPlainText(text)
@@ -741,6 +867,11 @@ class MainWindow(QMainWindow):
         self._update_actions()
 
     def _editor_changed(self) -> None:
+        if not self._loading_editor and not self.view.isReadOnly() and self.current and self.current.container == 'native-code' and MODE_KEYS[self.mode.currentText()] == 'pseudocode':
+            self.native_edits[self._entry_key(self.current)] = self.view.toPlainText()
+            self.editor_title.setText(self.current.name + ' — edited; apply to a new binary')
+            self.status.setText('Native C edit held in memory. File → Apply C constant edit validates one integer change before saving a new copy.')
+            return
         if self._loading_editor or not self.current or not self._can_edit():
             return
         key = self._entry_key(self.current)
@@ -753,11 +884,15 @@ class MainWindow(QMainWindow):
 
     def _update_actions(self) -> None:
         editable = self._can_edit()
+        self.patch_native_action.setVisible(bool(self.current and self.current.container == 'native-code'))
+        self.patch_native_action.setEnabled(bool(self.current and self.current.container == 'native-code' and MODE_KEYS[self.mode.currentText()] == 'pseudocode'))
         self.save_lua_action.setEnabled(bool(self.current and MODE_KEYS[self.mode.currentText()] in ('lua', 'lua-bytecode')))
         self.save_action.setEnabled(editable)
         self.save_as_action.setEnabled(editable)
         self.build_action.setEnabled(editable and self.build_process is None)
         self.values_action.setEnabled(editable)
+        for action in (self.save_action, self.values_action, self.build_action):
+            action.setVisible(bool(self.current and self.current.kind not in (Kind.NATIVE, Kind.RESOURCE)))
         self.build_action.setToolTip(
             "Build the current edits into a new EXE. Dependencies come from the build environment; use Advanced build for extra modules."
             if editable else "Build unavailable: select original source or a reliable reconstruction in Approx. Python. Bytecode fallback is inspection-only."
@@ -794,8 +929,8 @@ class MainWindow(QMainWindow):
     def open_file(self, path=None, project_data=None) -> None:
         if path is None or isinstance(path, bool):
             path, _ = QFileDialog.getOpenFileName(
-            self, "Open Python package", "",
-            "Inspection files (*.exe *.bin *.pyz *.pyzw *.pex *.whl *.egg *.zip *.pyc *.dll *.lua *.luac *.png *.jpg *.jpeg *.webp *.gif *.tif *.tiff *.bmp *.ico);;All files (*)",
+            self, "Open package or binary", "",
+            "Inspection files (*.exe *.bin *.class *.jar *.elf *.so *.dylib *.js *.mjs *.cjs *.ts *.tsx *.jsx *.map *.asar *.json *.pyz *.pyzw *.pex *.whl *.egg *.zip *.pyc *.dll *.lua *.luac *.png *.jpg *.jpeg *.webp *.gif *.tif *.tiff *.bmp *.ico);;All files (*)",
         )
         if not path:
             return
@@ -823,6 +958,13 @@ class MainWindow(QMainWindow):
         self.tab_modes.clear()
         self.bookmarks.clear()
         self.annotations.clear()
+        self.native_workspace_state.clear()
+        self.pseudo_tools.history.clear()
+        self.pseudo_tools.history_index = -1
+        self.pseudo_tools.address = None
+        self.native_edits.clear()
+        self.language_reports.clear()
+        self.identifier_aliases.clear()
         self.loaded_result = None
         self._render_generation += 1
         self._engine_states.clear()
@@ -998,7 +1140,7 @@ class MainWindow(QMainWindow):
         self.module_tabs.blockSignals(False)
         self._refresh_tab_labels()
         choices = available_modes(entry)
-        default_mode = 'File detection' if entry.content_type == 'detection' else 'Blob evidence' if entry.content_type == 'blob' else 'C# source' if entry.container == 'dotnet-code' else 'Image preview' if entry.content_type in ('image', 'svg') else 'Audio preview' if entry.content_type == 'audio' else 'Text / Code' if entry.content_type == 'text' else 'Metadata' if entry.content_type == 'metadata' else choices[0]
+        default_mode = 'JavaScript / TS' if 'JavaScript / TS' in choices else 'File detection' if entry.content_type == 'detection' else 'Blob evidence' if entry.content_type == 'blob' else 'C# source' if entry.container == 'dotnet-code' else 'Image preview' if entry.content_type in ('image', 'svg') else 'Audio preview' if entry.content_type == 'audio' else 'Text / Code' if entry.content_type == 'text' else 'Metadata' if entry.content_type == 'metadata' else choices[0]
         if entry.container == 'lua':
             default_mode = 'Lua source' if 'Lua source' in choices else 'Lua bytecode' if 'Lua bytecode' in choices else 'Hex / Bytes'
         preferred_mode = self.tab_modes.get(self._entry_key(entry), default_mode if entry.container == 'dotnet-code' or entry.content_type in ('image', 'svg', 'audio', 'text', 'metadata', 'lua-source', 'blob', 'detection') else self.mode.currentText())
@@ -1085,6 +1227,7 @@ class MainWindow(QMainWindow):
         self.mode_note.setVisible(bool(text))
 
     def _rerender(self) -> None:
+        self.pseudo_tools.set_entry(self.current)
         if self.audio_preview:
             self.audio_preview.pause()
         use_engine = bool(self.current and self.current.source is None and MODE_KEYS[self.mode.currentText()] == 'approx')
@@ -1164,11 +1307,8 @@ class MainWindow(QMainWindow):
         editable = self._can_edit()
         if key in self.cache:
             text, warnings = self.cache[key]
-            if key[2] == "approx":
-                text = self.source_buffers.get(self._entry_key(self.current), text)
-            self._set_editor_text(text, editable)
-            self._set_mode_note("; ".join(warnings))
-            self.mode_note.setToolTip("\n".join(warnings))
+            self._rendered(self.current,key[2],text,warnings)
+            self._update_actions()
             return
         self._loading_editor = True
         self.view.setReadOnly(True)
@@ -1197,17 +1337,27 @@ class MainWindow(QMainWindow):
         if entry is self.current and mode == MODE_KEYS[self.mode.currentText()]:
             if mode == "approx":
                 text = self.source_buffers.get(self._entry_key(entry), text)
-            self._set_editor_text(text, self._can_edit(entry))
+            native_editable = mode == 'pseudocode' and entry.container == 'native-code'
+            if native_editable:
+                text = self.native_edits.get(self._entry_key(entry), text)
+            self._set_editor_text(text, self._can_edit(entry) or native_editable and self.pseudo_tools.edit_toggle.isChecked())
+            if native_editable:
+                self.pseudo_tools.source_ready()
+            if native_editable:
+                warnings = [*warnings, 'Edit one integer constant, then File → Apply C constant edit. Structural edits cannot be applied by this patcher.']
             self._set_mode_note("; ".join(warnings))
         if warnings:
             entry.notes = "\n".join(warnings)
         if mode == "approx" and entry.kind not in (Kind.NATIVE, Kind.RESOURCE) and entry.status is not Status.FAILED:
             if output_is_incomplete(warnings):
                 entry.status = Status.PARTIAL
+                entry.confidence = 'unresolved'
             elif "fallback" in " ".join(warnings):
                 entry.status = Status.BYTECODE_ONLY
+                entry.confidence = 'unresolved'
             else:
                 entry.status = Status.DECOMPILED
+                entry.confidence = 'verified' if entry.source is not None or self._recovery_engine=='native' else 'guessed'
             self.tree.refresh_item(entry)
         if entry is self.current:
             # Refresh visible diagnostics without starting another render.
@@ -1447,6 +1597,12 @@ class MainWindow(QMainWindow):
         self._start_build(source, output_dir, modules, support_sources)
 
     def _start_build(self, source, output_dir, modules, support_sources, export_target=None):
+        from ..core.build import python_command
+        try:
+            interpreter=python_command() if getattr(sys,'frozen',False) else [sys.executable]
+        except (ValueError,OSError) as exc:
+            QMessageBox.warning(self,'Build interpreter unavailable',str(exc))
+            return
         arguments = pyinstaller_arguments(source, output_dir, modules)
         for folder in ('_work', '_spec'):
             (output_dir / folder).mkdir(exist_ok=True)
@@ -1460,8 +1616,8 @@ class MainWindow(QMainWindow):
         self.active_build_name = name
         self.build_output = ""
         self.build_process = QProcess(self)
-        self.build_process.setProgram(sys.executable)
-        self.build_process.setArguments(arguments)
+        self.build_process.setProgram(interpreter[0])
+        self.build_process.setArguments(interpreter[1:]+arguments)
         self.build_process.setWorkingDirectory(str(source.parent))
         self.build_process.setProcessChannelMode(QProcess.MergedChannels)
         self.build_process.readyReadStandardOutput.connect(self._read_build_output)

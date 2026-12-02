@@ -586,6 +586,12 @@ class Scope:
                 if has_else:
                     otherwise = self.at(tail.argval)
                     body_end -= 1
+                elif tail.opname in ('RETURN_VALUE','RETURN_CONST') and finish < end:
+                    # CPython duplicates terminal returns across if/elif/else
+                    # arms. There is no JUMP_FORWARD over the false arm when
+                    # the true arm already exits. Keep that arm conditional.
+                    has_else = True
+                    otherwise = end
                 first, first_stack = self.region(i + 1, body_end, stack, loop, ignored_exceptions)
                 second, second_stack = self.region(finish, otherwise, stack, loop, ignored_exceptions) if has_else else ([], stack)
                 if not first and not second and len(first_stack) == len(stack) + 1 and len(second_stack) == len(stack) + 1:

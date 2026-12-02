@@ -34,6 +34,18 @@ class NativeRecoveryTests(unittest.TestCase):
     def test_branch_for_while_and_unpacking(self):
         self.assert_recovers('def total(items):\n result=0\n for name,(value,other) in items:\n  if value>0:\n   result+=value\n  else:\n   result-=other\n while result<100:\n  result+=1\n return result\n')
 
+    def test_terminal_module_else_and_elif_without_forward_jump(self):
+        source=self.assert_recovers("password='1234'\ninputed=input('>>> ')\nif inputed==password:\n print('secret')\nelse:\n print('wrong')\n exit\n")
+        self.assertIn('else:',source)
+        source=self.assert_recovers("x=1\nif x==1:\n print('one')\nelif x==2:\n print('two')\nelse:\n print('other')\n")
+        self.assertIn('elif x == 2:',source)
+        self.assertIn('else:',source)
+
+    def test_returning_elif_chain_and_guard_continuation(self):
+        source=self.assert_recovers("def f(x):\n if x==1:\n  return 'one'\n elif x==2:\n  return 'two'\n else:\n  return 'other'\n")
+        self.assertIn('elif x == 2:',source)
+        self.assert_recovers("def f(x):\n if x:\n  return 1\n print('after false')\n return 2\n")
+
     def test_conditional_expression_and_short_circuit_return(self):
         self.assert_recovers('def pick(flag,x,y):\n return (x or y) if flag else (x and y)\n')
 

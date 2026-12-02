@@ -2,8 +2,29 @@ from __future__ import annotations
 
 import re
 import tokenize
+import sys
+import shutil
+import subprocess
 from collections.abc import Iterable
 from pathlib import Path
+
+
+def python_command(selected=None):
+    """A frozen executable is not an interchangeable Python interpreter."""
+    if selected:
+        command=[str(Path(selected).resolve())]
+    elif not getattr(sys,'frozen',False):
+        command=[sys.executable]
+    else:
+        executable=shutil.which('python.exe') or shutil.which('python')
+        if not executable:
+            raise ValueError('Building EXEs requires Python with PyInstaller installed; use --python PATH. Inspection does not need Python installed.')
+        command=[executable]
+    probe=subprocess.run(command+['-c','import PyInstaller'],capture_output=True,timeout=20,
+        creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    if probe.returncode:
+        raise ValueError('The build interpreter needs PyInstaller. Install it with python -m pip install pyinstaller, or choose --python PATH.')
+    return command
 
 
 def reserve_build_directory(parent: Path, source_name: str) -> Path:

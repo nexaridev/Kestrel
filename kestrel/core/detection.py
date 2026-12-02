@@ -13,7 +13,8 @@ def backend():
     configured = os.environ.get('KESTREL_DIEC')
     if configured and Path(configured).is_file():
         return str(Path(configured).resolve())
-    roots = [Path(__file__).resolve().parents[2], Path(getattr(sys,'_MEIPASS',''))]
+    from .language_backends import tool_root
+    roots = [tool_root().parent, Path(__file__).resolve().parents[2], Path(getattr(sys,'_MEIPASS',''))]
     if getattr(sys,'frozen',False):
         roots.insert(0,Path(sys.executable).parent)
     for root in roots:

@@ -11,7 +11,8 @@ def backend():
     configured = os.environ.get('KESTREL_UNLUAC')
     if configured and Path(configured).suffix.lower() == '.jar' and Path(configured).is_file():
         return Path(configured)
-    roots = [Path(__file__).resolve().parents[2]]
+    from .language_backends import tool_root
+    roots = [tool_root().parent, Path(__file__).resolve().parents[2]]
     if getattr(sys, 'frozen', False):
         roots.insert(0, Path(sys.executable).parent)
         roots.insert(0, Path(getattr(sys, '_MEIPASS', sys.executable)))

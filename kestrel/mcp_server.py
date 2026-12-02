@@ -6,6 +6,33 @@ from .core.flow import scopes, control_flow
 from .cli import compatible_code
 
 
+def run_stdio(server):
+    """Keep process stdio open when the SDK's temporary UTF-8 wrappers exit.
+
+    Closing the shared buffers makes frozen Windows executables print an I/O
+    exception during interpreter shutdown, even after a successful MCP session.
+    """
+    import anyio
+    import io
+    import sys
+    from mcp.server.stdio import stdio_server
+
+    async def serve():
+        stdin = io.TextIOWrapper(sys.stdin.buffer, encoding='utf-8', errors='replace')
+        stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+        try:
+            async with stdio_server(stdin=anyio.wrap_file(stdin), stdout=anyio.wrap_file(stdout)) as streams:
+                lowlevel = server._mcp_server
+                await lowlevel.run(streams[0], streams[1], lowlevel.create_initialization_options())
+        finally:
+            for stream in (stdin, stdout):
+                try:
+                    stream.detach()
+                except (ValueError, OSError):
+                    pass
+    anyio.run(serve)
+
+
 def create_server(root):
     from mcp.server.fastmcp import FastMCP
     from mcp.types import ToolAnnotations
@@ -94,7 +121,7 @@ def main():
         server = create_server(args.root)
     except ImportError as exc:
         parser.error('Install the agent extra with python -m pip install "kestrel[agent]"')
-    server.run(transport='stdio')
+    run_stdio(server)
 
 
 if __name__ == '__main__':

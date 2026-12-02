@@ -1,6 +1,7 @@
 import sys
+from .command_names import CLI_COMMANDS
 
-if len(sys.argv) > 1 and sys.argv[1] in {"selftest", "doctor", "inspect", "graph", "hex", "formats", "check-source", "decompile", "decompile-managed", "--help", "-h"}:
+if len(sys.argv) > 1 and sys.argv[1] in CLI_COMMANDS:
     from .cli import main
 else:
     from .app import main

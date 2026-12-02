@@ -8,7 +8,7 @@ import types
 def scopes(code: types.CodeType):
     from .native_refs import NativeGraph
     if isinstance(code, NativeGraph):
-        return [('Native calls (guessed)', code)]
+        return [(code.graph.get('scope', 'Native calls (guessed)'), code)]
     from .lua import Prototype, scopes as lua_scopes
     if isinstance(code, Prototype):
         return lua_scopes(code)

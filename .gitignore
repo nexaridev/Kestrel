@@ -25,3 +25,6 @@ tools/
 
 *.kestrel.json
 luac.out
+installer/bootstrapper/bin/
+installer/bootstrapper/obj/
+!installer/KestrelBundle.spec

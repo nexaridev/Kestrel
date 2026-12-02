@@ -76,6 +76,13 @@ def analyze(path: str) -> AnalysisResult:
     res = AnalysisResult(path=path)
     arch = None
     try:
+        from .javascript import inspect_javascript
+        javascript = inspect_javascript(path)
+        if javascript is not None:
+            res.format, res.entries, res.warnings, res.properties = javascript
+            res.python_version = 'Not applicable'
+            res.version_evidence = 'Selected JavaScript source/build, package manifest or ASAR structure; no project code executed'
+            return res
         archive = inspect_archive(path)
         if archive is not None:
             res.format, res.entries, res.warnings, res.properties = archive
@@ -93,6 +100,13 @@ def analyze(path: str) -> AnalysisResult:
             res.format, res.entries, res.warnings, res.properties = image
             res.python_version = "Not applicable"
             res.version_evidence = "Image container metadata"
+            return res
+        from .language_backends import inspect_language
+        language = inspect_language(path)
+        if language is not None:
+            res.format, res.entries, res.warnings, res.properties = language
+            res.python_version = 'Not applicable'
+            res.version_evidence = 'Recognized file magic; static backend available separately'
             return res
         package = read_package(path)
         if package is not None:
@@ -235,6 +249,11 @@ class RenderTask(QRunnable):
 
     def _render(self) -> tuple[str, list[str]]:
         e = self.entry
+        if self.mode == 'javascript' and e.content_type == 'text':
+            from .javascript import beautify
+            return beautify(e.source or ''), ['Formatted for reading; original bytes remain in Text / Code. No code executed.']
+        if self.mode in ('pseudocode', 'java') and e.container in ('native-code', 'jvm-code'):
+            return e.source or '', [e.notes]
         if self.mode == 'text' and e.content_type in ('text','detection'):
             return e.source or '', []
         if e.container == 'lua':

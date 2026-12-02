@@ -16,7 +16,7 @@ def asset_entry(name, payload, container='bin-member', origin_path='', notes='')
         entry.content_type = 'svg'
     elif payload[:4] == b'RIFF' and payload[8:12] == b'WAVE' or payload.startswith((b'OggS', b'fLaC', b'ID3')) or suffix in ('.mp3', '.ogg', '.wav', '.flac', '.m4a'):
         entry.content_type = 'audio'
-    elif suffix in ('.lua', '.py', '.c', '.cpp', '.h', '.cs', '.json', '.txt', '.xml', '.csv', '.js', '.css', '.html', '.svg', '.ini', '.md', '.yaml', '.yml', '.toml') and len(payload) <= 8 << 20:
+    elif suffix in ('.lua', '.py', '.c', '.cpp', '.h', '.cs', '.json', '.txt', '.xml', '.csv', '.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.map', '.css', '.html', '.svg', '.ini', '.md', '.yaml', '.yml', '.toml') and len(payload) <= 8 << 20:
         try:
             text = payload.decode('utf-8-sig')
         except UnicodeDecodeError:

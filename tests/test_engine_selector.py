@@ -75,3 +75,14 @@ class EngineSelectorTests(unittest.TestCase):
         window.show_module(image)
         self.assertTrue(window.engine_selector.isHidden())
         window.close()
+
+    def test_cached_incomplete_recovery_keeps_partial_status(self):
+        window=MainWindow();window.pool=PendingPool()
+        code=compile('x=1','fixture','exec')
+        entry=ModuleEntry('fixture',Kind.USER_MODULE,'pyc',code=code,status=Status.DECOMPILED)
+        window.cache[(*window._entry_key(entry),'approx')]=('# incomplete source',['Kestrel native recovery incomplete: scope mismatch'])
+        window.show_module(entry)
+        self.assertEqual(entry.status,Status.PARTIAL)
+        self.assertEqual(entry.confidence,'unresolved')
+        self.assertFalse(window.build_action.isEnabled())
+        window.close()
