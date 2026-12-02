@@ -527,6 +527,21 @@ class MainWindow(QMainWindow):
         self._render_generation += 1
         self.cache.clear()
         containers = {e.container for e in entries}
+        previous = [e for e in self.entries if e.container in containers]
+        identities = {(e.container, e.provenance.get('function')): e for e in entries}
+        for old in previous:
+            replacement = identities.get((old.container, old.provenance.get('function')))
+            if replacement is None:
+                continue
+            before, after = self._entry_key(old), self._entry_key(replacement)
+            if before != after:
+                for mapping in (self.native_edits, self.tab_modes, self.annotations):
+                    if before in mapping:
+                        mapping[after] = mapping.pop(before)
+                for key, (bookmarked, mode, scope) in list(self.bookmarks.items()):
+                    if self._entry_key(bookmarked) == before:
+                        del self.bookmarks[key]
+                        self.bookmarks[(*after, mode, scope)] = (replacement, mode, scope)
         self.entries[:] = [e for e in self.entries if e.container not in containers]
         self.entries.extend(entries)
         replacements = {self._entry_key(e): e for e in entries}

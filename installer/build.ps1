@@ -1,4 +1,4 @@
-param([string]$Version = 'v0.2.0')
+param([string]$Version = 'v0.2.1')
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $project

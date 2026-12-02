@@ -11,11 +11,14 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <AssemblyName>KestrelSetup</AssemblyName>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <ApplicationIcon>../../kestrel/ui/assets/kestrel.ico</ApplicationIcon>
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../../kestrel/ui/assets/kestrel.ico" LogicalName="Kestrel.ico" />
+    <EmbeddedResource Include="../../LICENSE" LogicalName="Kestrel.LICENSE" />
+    <EmbeddedResource Include="../../NOTICE" LogicalName="Kestrel.NOTICE" />
+    <EmbeddedResource Include="../../kestrel/licenses/CREDITS.md" LogicalName="Kestrel.CREDITS" />
   </ItemGroup>
 </Project>

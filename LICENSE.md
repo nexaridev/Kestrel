@@ -1,7 +1,9 @@
 # Kestrel — license information and credits
 
-Copyright (c) 2026 Nexaridev. A license for Kestrel's own source code has not yet
-been selected. This notice does not grant a new license to that code.
+Copyright 2026 Nexaridev.
+
+Kestrel's own code is licensed under the **Apache License, Version 2.0**.
+See [LICENSE](LICENSE) for the full terms and [NOTICE](NOTICE) for attribution.
 
 Kestrel uses third-party projects, and their authors retain their copyrights.
 Their licenses apply to their respective components. Thank you to their authors

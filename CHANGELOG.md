@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.2.1
+
+- Borderless installer with a custom draggable title bar, minimize/close controls, animated gradients and shorter text.
+- Apache License 2.0 for Kestrel, Copyright 2026 Nexaridev; required GUI/CLI installer acceptance and a local license-digest receipt.
+- Preserve C drafts, tabs, annotations and bookmarks when recovered functions are renamed.
+
 ## 0.2.0
 
 - Optional Ghidra native C pseudocode, function/basic-block/SSA exports and CFR JVM source recovery.

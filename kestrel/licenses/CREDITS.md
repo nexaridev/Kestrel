@@ -35,7 +35,8 @@ https://code.qt.io/pyside/pyside-setup.git/ . Refer to the exact module and vers
 notices in the distribution. Kestrel does not prohibit replacing those libraries
 with compatible builds or debugging such replacements.
 
-Kestrel's own license status is described in the root LICENSE.md. Third-party
-licenses do not automatically license Kestrel's own source.
+Kestrel's own code is licensed under Apache License 2.0, Copyright 2026 Nexaridev.
+The full terms are in the root LICENSE; attribution is in NOTICE. Third-party
+components retain their separate terms listed above.
 
 Node.js, Next.js, Electron ASAR and ECMA-426 source maps are input formats/frameworks inspected by Kestrel. Their format documentation is credited to the Node.js project, Vercel/Next.js contributors, Electron contributors and Ecma TC39. Kestrel does not bundle the Node.js/Next.js runtimes or claim their implementations as its own.

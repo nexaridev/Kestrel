@@ -17,6 +17,8 @@ kestrel-cli detect .\application.exe
 kestrel-cli gui .\application.exe
 ```
 
+The borderless installer has a custom draggable header, minimize/close controls and an animated gradient. Installation requires reading and accepting Apache License 2.0; the agreement starts unchecked. Unattended installation requires `KestrelSetup.exe --install --accept-license --report FILE.json`. `--license --report LICENSE.txt` exports the terms. The installer stores the accepted license digest and version locally; uninstall does not require acceptance.
+
 The desktop shortcut uses Kestrel's own icon. GUI, CLI and MCP executables share the packaged runtime. Verified releases are stored in `packages\VERSION-HASH`; the stable `.cmd` launchers live at the installation root. Previous package directories are retained for repair. Windows **Installed apps → Kestrel Recovery Workbench → Uninstall** removes managed files and integration while preserving modified and unknown files. The setup executable is unsigned. Python with PyInstaller is required separately only when rebuilding edited Python into a new EXE; choose it explicitly with `build --python PATH` if necessary. ILSpy and Java remain optional prerequisites for their respective backends.
 
 **Recovery Workbench** for inspecting packed applications and editing recovered Python source.
@@ -226,7 +228,7 @@ Use **Navigate → Python functions** (`Ctrl+P`) to search functions and classes
 
 Kestrel is a development preview. GitHub checks cover Windows and Linux on Python 3.12 when enabled in the repository. The broader Python requirement is a packaging declaration, and local validation has primarily used Windows and Python 3.12. See [contribution guidance](CONTRIBUTING.md) and [the changelog](CHANGELOG.md).
 
-The repository owner has not selected an open-source license. Copyright remains with the respective authors. External decompilers retain their own licenses and are installed separately.
+Kestrel's own code is licensed under Apache License 2.0, Copyright 2026 Nexaridev. See LICENSE and NOTICE. External decompilers and other components retain their own licenses and credits.
 
 ## AI agent integration
 
@@ -242,7 +244,7 @@ The guest script observes file-change events, process creation and available blo
 
 Windows Sandbox requires a supported Windows edition, hardware virtualization and the Windows optional feature already enabled. The per-user C# installer does not enable OS features or request elevation. Windows Home requires a separate VM backend that is not integrated. No protection against every VM escape is claimed. The older Inno Setup source is retained as a legacy reference and is not the current installer.
 
-The sandbox configuration and report parser have local tests; actual guest execution remains unverified. Build the shared GUI/CLI/MCP distribution and C# bootstrapper with `installer/build.ps1 -Version v0.2.0` after installing the agent/build extras, PyInstaller and .NET 10 SDK. The outputs are `dist/release/KestrelSetup.exe`, `Kestrel-windows-x64.zip` and `SHA256SUMS.txt`. `installer/package_release.py` creates the per-file manifest consumed by setup. The bootstrapper's `--self-test --report FILE.json` tests inert fixtures without changing user PATH or shortcuts. Tag builds are configured in `.github/workflows/release.yml`.
+The sandbox configuration and report parser have local tests; actual guest execution remains unverified. Build the shared GUI/CLI/MCP distribution and C# bootstrapper with `installer/build.ps1 -Version v0.2.1` after installing the agent/build extras, PyInstaller and .NET 10 SDK. The outputs are `dist/release/KestrelSetup.exe`, `Kestrel-windows-x64.zip` and `SHA256SUMS.txt`. `installer/package_release.py` creates the per-file manifest consumed by setup. The bootstrapper's `--self-test --report FILE.json` tests inert fixtures without changing user PATH or shortcuts. Tag builds are configured in `.github/workflows/release.yml`.
 
 ## Reverse-engineering roadmap
 
@@ -352,6 +354,6 @@ These are static source/build readers. Missing source maps do not reveal origina
 
 ## Credits and verification
 
-**Help → Credits and licenses**, `kestrel-cli credits`, and [LICENSE.md](LICENSE.md) credit the upstream projects. Binary packages retain available distribution notices in `third_party_licenses` and upstream backend notices in `kestrel/licenses`. Kestrel's own source license has not yet been selected.
+**Help → Credits and licenses**, `kestrel-cli credits`, and [LICENSE.md](LICENSE.md) credit the upstream projects. Binary packages retain available distribution notices in `third_party_licenses` and upstream backend notices in `kestrel/licenses`. Kestrel's own code is licensed under [Apache License 2.0](LICENSE), Copyright 2026 Nexaridev. Third-party components retain their own licenses.
 
 The optional real-tool matrix is `python tests/integration_languages.py --output validation/NEW_FOLDER`. It compiles authored fixtures with MSVC/JDK, statically decompiles five complexity levels on native x86/x64 and Java releases 8/11/17/21/25, and checks a multi-class JAR. It does not execute those DLLs/classes. This is representative coverage, not a claim that every compiler, packager, architecture or obfuscator is supported.

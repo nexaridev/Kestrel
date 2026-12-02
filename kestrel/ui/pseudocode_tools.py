@@ -135,9 +135,11 @@ class PseudocodeTools(QObject):
             if draft and action != 'rename':
                 raise ValueError('Apply or undo pending C literal edits before changing type, layout or comments')
             self.workspace.edit(action, self.address, **values)
-            if draft and action == 'rename':
+            if action == 'rename':
                 from ..core.language_backends import rename_identifiers
-                self.window.native_edits[key] = rename_identifiers(draft, {values['old']: values['new']})
+                for identity, text in list(self.window.native_edits.items()):
+                    if identity == key or values.get('scope') == 'global' and identity[0] == 'native-code':
+                        self.window.native_edits[identity] = rename_identifiers(text, {values['old']: values['new']})
             self._commit()
         except (ValueError, KeyError) as exc:
             QMessageBox.warning(self.window, 'Analysis edit failed', str(exc))

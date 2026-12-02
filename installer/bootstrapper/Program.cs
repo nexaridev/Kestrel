@@ -20,8 +20,12 @@ internal static class Program
             }
             if(args.Contains("--install"))
             {
-                var state=new InstallerEngine().InstallLatestAsync(new(!args.Contains("--no-path"),!args.Contains("--no-desktop")),null,CancellationToken.None).GetAwaiter().GetResult();
+                var state=new InstallerEngine().InstallLatestAsync(new(!args.Contains("--no-path"),!args.Contains("--no-desktop"),args.Contains("--accept-license")),null,CancellationToken.None).GetAwaiter().GetResult();
                 if(Value("--report") is string report)File.WriteAllText(report,JsonSerializer.Serialize(state));return 0;
+            }
+            if(args.Contains("--license"))
+            {
+                File.WriteAllText(Value("--report")??"Kestrel-license.txt",InstallerLicense.Copyright+"\n\n"+InstallerLicense.Text);return 0;
             }
             bool uninstall=args.Contains("--uninstall");
             if(uninstall&&Environment.ProcessPath is string current&&Path.GetFullPath(current).StartsWith(InstallerEngine.DefaultRoot+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
@@ -31,14 +35,21 @@ internal static class Program
                 start.ArgumentList.Add("--uninstall");start.ArgumentList.Add("--wait-for");start.ArgumentList.Add(Environment.ProcessId.ToString());
                 Process.Start(start);return 0;
             }
-            ApplicationConfiguration.Initialize();using var form=new InstallerForm(uninstall);
+            ApplicationConfiguration.Initialize();using Form form=args.Contains("--license-view")?new LicenseDialog():new InstallerForm(uninstall);
             if(Value("--screenshot") is string image)
             {
                 form.Opacity=0;form.ShowInTaskbar=false;
                 form.Shown+=(_,_)=>
                 {
-                    var timer=new System.Windows.Forms.Timer { Interval=400 };
-                    timer.Tick+=(_,_)=>{timer.Stop();using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,form.ClientRectangle);bitmap.Save(image);timer.Dispose();form.Close();};timer.Start();
+                    var timer=new System.Windows.Forms.Timer { Interval=400 };bool second=false;
+                    timer.Tick+=(_,_)=>
+                    {
+                        timer.Stop();using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,form.ClientRectangle);
+                        string output=second?Path.Combine(Path.GetDirectoryName(image)??"",Path.GetFileNameWithoutExtension(image)+".frame2.png"):image;
+                        bitmap.Save(output);
+                        if(args.Contains("--animation-check")&&!second) { second=true;timer.Interval=600;timer.Start(); }
+                        else { timer.Dispose();form.Close(); }
+                    };timer.Start();
                 };
             }
             Application.Run(form);return 0;

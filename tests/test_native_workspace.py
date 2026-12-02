@@ -125,4 +125,11 @@ class PseudocodeEditorTests(unittest.TestCase):
             window.pseudo_tools.edit_toggle.setChecked(True)
             window.view.setPlainText(window.view.toPlainText().replace('* 10','* 12'))
             self.assertIn('* 12',window.native_edits[window._entry_key(window.current)])
+            with patch.object(QInputDialog,'getText',return_value=('estimate',True)):
+                window.pseudo_tools.rename('calculate',global_scope=True)
+            window._rendered(window.current,'pseudocode',window.current.source,[])
+            self.assertIn('* 12',window.view.toPlainText())
+            self.assertIn('estimate',window.current.name)
+            self.assertIn(window._entry_key(window.current),window.native_edits)
+            self.assertNotIn(('native-code','calculate @ 1000'),window.native_edits)
             window.close()

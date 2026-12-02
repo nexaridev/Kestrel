@@ -15,6 +15,8 @@ datas+=extra_data
 datas+=copy_metadata('mcp')
 datas.append((str(root/'README.md'),'.'))
 datas.append((str(root/'LICENSE.md'),'.'))
+datas.append((str(root/'LICENSE'),'.'))
+datas.append((str(root/'NOTICE'),'.'))
 datas.append((str(root/'kestrel/licenses'),'kestrel/licenses'))
 import sys
 sys.path.insert(0, str(root/'installer'))

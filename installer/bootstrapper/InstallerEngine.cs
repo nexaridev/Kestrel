@@ -8,7 +8,7 @@ using Microsoft.Win32;
 
 namespace Kestrel.Setup;
 
-public record InstallOptions(bool AddPath=true, bool DesktopShortcut=true);
+public record InstallOptions(bool AddPath=true, bool DesktopShortcut=true, bool AcceptLicense=false);
 public record InstallProgress(int Percent, string Message);
 public record InstalledState(string Version, string Package, string Sha256, string[] Packages, bool PathAdded, bool DesktopShortcut);
 public record PackageManifest(string Product, string Version, Dictionary<string,string> Files);
@@ -22,7 +22,7 @@ public sealed class InstallerEngine
     private readonly bool integrate;
     private static readonly JsonSerializerOptions JsonOptions=new() { PropertyNameCaseInsensitive=true, WriteIndented=true };
     private static readonly HttpClient Http=new(new HttpClientHandler { AllowAutoRedirect=true }) { Timeout=TimeSpan.FromMinutes(10) };
-    static InstallerEngine() { Http.DefaultRequestHeaders.UserAgent.ParseAdd("KestrelSetup/0.2.0"); }
+    static InstallerEngine() { Http.DefaultRequestHeaders.UserAgent.ParseAdd("KestrelSetup/0.2.1"); }
 
     public InstallerEngine(string? root=null, bool integrate=true)
     {
@@ -40,6 +40,7 @@ public sealed class InstallerEngine
 
     public async Task<InstalledState> InstallLatestAsync(InstallOptions options, IProgress<InstallProgress>? progress, CancellationToken token)
     {
+        InstallerLicense.RequireAcceptance(options);
         progress?.Report(new(2,"Finding the latest release on GitHub…"));
         string json=await GetTextAsync($"https://api.github.com/repos/{Repository}/releases/latest",512*1024,token);
         using JsonDocument document=JsonDocument.Parse(json);
@@ -71,6 +72,7 @@ public sealed class InstallerEngine
 
     public async Task<InstalledState> InstallPackageAsync(string zip, string sha, string version, InstallOptions options, IProgress<InstallProgress>? progress, CancellationToken token)
     {
+        InstallerLicense.RequireAcceptance(options);
         if (!Regex.IsMatch(version,@"^[A-Za-z0-9._-]{1,80}$")||!Regex.IsMatch(sha,@"^[a-fA-F0-9]{64}$"))
             throw new InvalidDataException("Invalid package identity.");
         progress?.Report(new(70,"Verifying the downloaded SHA-256…"));
@@ -123,6 +125,7 @@ public sealed class InstallerEngine
                 key.SetValue("UninstallString",'"'+installedSetup+"\" --uninstall");
                 key.SetValue("NoModify",1);key.SetValue("NoRepair",1);
             }
+            AtomicText(Path.Combine(Root,"license-acceptance.json"),JsonSerializer.Serialize(new { license=InstallerLicense.Id,sha256=InstallerLicense.Sha256,copyright=InstallerLicense.Copyright,accepted_at=DateTimeOffset.UtcNow,version },JsonOptions));
             AtomicText(Path.Combine(Root,"install-state.json"),JsonSerializer.Serialize(state,JsonOptions));
             progress?.Report(new(100,"Installed. Open a new terminal to use kestrel-cli."));
             return state;
@@ -178,7 +181,7 @@ public sealed class InstallerEngine
             string setup=Path.Combine(Root,"KestrelSetup.exe");
             if(File.Exists(setup)&&!string.Equals(Environment.ProcessPath,setup,StringComparison.OrdinalIgnoreCase))File.Delete(setup);
         }
-        File.Delete(Path.Combine(Root,"install-state.json"));RemoveEmptyDirectories(Root);
+        File.Delete(Path.Combine(Root,"install-state.json"));File.Delete(Path.Combine(Root,"license-acceptance.json"));RemoveEmptyDirectories(Root);
         return preserved;
     }
 
