@@ -14,6 +14,7 @@ from .packages import read_package
 from .binary import inspect_pe
 from .carve import inspect_bin
 from .images import inspect_image
+from .lua import inspect_lua
 from .managed import decompile as decompile_managed
 from pathlib import Path
 
@@ -74,6 +75,12 @@ def analyze(path: str) -> AnalysisResult:
     res = AnalysisResult(path=path)
     arch = None
     try:
+        lua = inspect_lua(path)
+        if lua is not None:
+            res.format, res.entries, res.warnings, res.properties = lua
+            res.python_version = 'Not applicable'
+            res.version_evidence = 'Lua signature/header' if 'bytecode' in res.format else 'Lua source extension; text not executed'
+            return res
         image = inspect_image(path)
         if image is not None:
             res.format, res.entries, res.warnings, res.properties = image
@@ -209,6 +216,20 @@ class RenderTask(QRunnable):
 
     def _render(self) -> tuple[str, list[str]]:
         e = self.entry
+        if e.container == 'lua':
+            from .lua import disassemble, scopes, value_text
+            if self.mode == 'lua':
+                if e.source is not None:
+                    return e.source, ['Original Lua source; displayed without executing it.']
+                from .lua_backend import decompile
+                text, warnings = decompile(e.code.chunk)
+                e.diagnostics = '\n'.join(warnings)
+                return text, warnings[:1]
+            if self.mode == 'lua-bytecode':
+                return disassemble(e.code), []
+            if self.mode == 'strings' and e.code is not None:
+                return '\n'.join(f'{name}: K{n} = {value_text(v)}' for name,p in scopes(e.code)
+                    for n,v in enumerate(p.constants) if isinstance(v,bytes)), []
         if self.mode == "metadata":
             if e.content_type == "metadata":
                 return e.payload.decode("utf-8"), ["Recognized image metadata. Select raw entries for original bytes."]

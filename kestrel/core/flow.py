@@ -6,6 +6,9 @@ import types
 
 
 def scopes(code: types.CodeType):
+    from .lua import Prototype, scopes as lua_scopes
+    if isinstance(code, Prototype):
+        return lua_scopes(code)
     result = []
     def visit(current, path):
         result.append((path, current))
@@ -17,6 +20,9 @@ def scopes(code: types.CodeType):
 
 
 def control_flow(code: types.CodeType) -> dict:
+    from .lua import Prototype, control_flow as lua_flow
+    if isinstance(code, Prototype):
+        return lua_flow(code)
     instructions = list(dis.get_instructions(code))
     if not instructions:
         return {"blocks": [], "edges": []}

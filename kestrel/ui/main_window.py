@@ -30,8 +30,9 @@ from .module_tree import ModuleTree
 from .welcome import Welcome
 from .flow_view import FlowView
 
-MODES = ["Approx. Python", "Bytecode", "Flow graph", "Hex / Bytes", "Strings / Imports", "Image preview", "C# source", "CIL instructions", "Metadata"]
+MODES = ["Approx. Python", "Bytecode", 'Lua source', 'Lua bytecode', "Flow graph", "Hex / Bytes", "Strings / Imports", "Image preview", "C# source", "CIL instructions", "Metadata"]
 MODE_KEYS = {
+    'Lua source':'lua', 'Lua bytecode':'lua-bytecode',
     "Metadata": "metadata",
     "Image preview": "image", "C# source": "csharp", "CIL instructions": "cil",
     "Hex / Bytes": "hex",
@@ -53,7 +54,12 @@ COPYRIGHT = "Copyright (c) 2026 Nexaridev - Kestrel"
 
 def available_modes(entry):
     modes = {'Hex / Bytes', 'Strings / Imports'}
-    if entry.container == 'dotnet-code':
+    if entry.container == 'lua':
+        if entry.content_type == 'lua-source' or entry.code is not None and entry.code.main:
+            modes.add('Lua source')
+        if entry.code is not None:
+            modes.update({'Lua bytecode', 'Flow graph'})
+    elif entry.container == 'dotnet-code':
         modes.update({'C# source', 'CIL instructions'})
     elif entry.content_type == 'image':
         modes.add('Image preview')
@@ -146,6 +152,8 @@ class MainWindow(QMainWindow):
         self.save_as_action.setShortcut(QKeySequence("Ctrl+Shift+S"))
         self.build_action = QAction("Build edited EXE…", self)
         self.values_action = QAction('Change values…', self)
+        self.save_lua_action = QAction('Save Lua text…', self)
+        self.save_lua_action.triggered.connect(self._save_lua_text)
         self.find_action = QAction("Find...", self)
 
         self.menus = QMenuBar()
@@ -157,6 +165,7 @@ class MainWindow(QMainWindow):
         file_menu.addAction(self.save_action)
         file_menu.addAction(self.save_as_action)
         file_menu.addAction(self.build_action)
+        file_menu.addAction(self.save_lua_action)
         file_menu.addAction('Advanced build from saved Python…', self.build_saved_python)
         file_menu.addSeparator()
         export_action = file_menu.addAction("Export selected bytes...")
@@ -181,7 +190,7 @@ class MainWindow(QMainWindow):
         navigate_menu = self.menus.addMenu("&Navigate")
         navigate_menu.addAction("Annotate current module...", self._annotate_module)
         navigate_menu.addAction("Find symbol / string references...", self._find_references)
-        functions = navigate_menu.addAction("Python functions...")
+        functions = navigate_menu.addAction("Functions...")
         functions.setShortcut(QKeySequence("Ctrl+P"))
         functions.triggered.connect(self._show_functions)
         bookmark = navigate_menu.addAction("Toggle bookmark")
@@ -522,7 +531,18 @@ class MainWindow(QMainWindow):
         for entry in self.entries:
             if entry.code is None:
                 continue
+            if entry.container == 'lua' and not entry.code.main:
+                continue
             for name, code in scopes(entry.code):
+                if len(targets) >= 2000:
+                    break
+                if entry.container == 'lua':
+                    from ..core.lua import instructions, explain
+                    for instruction in instructions(code):
+                        if query in instruction['argument'] or query in explain(code,instruction):
+                            targets.append((f"{entry.name} / {name} / {instruction['offset']}: {instruction['opname']}", (entry,'Flow graph',name)))
+                            if len(targets) >= 2000: break
+                    continue
                 for instruction in dis.get_instructions(code):
                     if query in str(instruction.argval) and instruction.opname.startswith(('LOAD','IMPORT')):
                         label=f"{entry.name} / {name} / {instruction.offset}: {instruction.opname} {str(instruction.argval)[:100]}"
@@ -550,9 +570,11 @@ class MainWindow(QMainWindow):
         targets = []
         for entry in self.entries:
             if entry.code is not None:
+                if entry.container == 'lua' and not entry.code.main:
+                    continue
                 for name, code in scopes(entry.code):
                     targets.append((f"{entry.name} / {name}", (entry, "Flow graph", name)))
-        Navigator("Python function navigator", targets, self._navigate_target, self).exec()
+        Navigator("Function navigator", targets, self._navigate_target, self).exec()
 
     def _toggle_bookmark(self) -> None:
         if self.current is None:
@@ -686,6 +708,7 @@ class MainWindow(QMainWindow):
         )
 
     def _set_editor_text(self, text: str, editable: bool) -> None:
+        self.view.highlighter.set_language('lua' if self.current and self.current.container == 'lua' else 'python')
         self._loading_editor = True
         self.view.setReadOnly(not editable)
         self.view.setPlainText(text)
@@ -711,6 +734,7 @@ class MainWindow(QMainWindow):
 
     def _update_actions(self) -> None:
         editable = self._can_edit()
+        self.save_lua_action.setEnabled(bool(self.current and MODE_KEYS[self.mode.currentText()] in ('lua', 'lua-bytecode')))
         self.save_action.setEnabled(editable)
         self.save_as_action.setEnabled(editable)
         self.build_action.setEnabled(editable and self.build_process is None)
@@ -752,7 +776,7 @@ class MainWindow(QMainWindow):
         if path is None or isinstance(path, bool):
             path, _ = QFileDialog.getOpenFileName(
             self, "Open Python package", "",
-            "Inspection files (*.exe *.bin *.pyz *.pyzw *.pex *.whl *.egg *.zip *.pyc *.dll *.png *.jpg *.jpeg *.webp *.gif *.tif *.tiff *.bmp *.ico);;All files (*)",
+            "Inspection files (*.exe *.bin *.pyz *.pyzw *.pex *.whl *.egg *.zip *.pyc *.dll *.lua *.luac *.png *.jpg *.jpeg *.webp *.gif *.tif *.tiff *.bmp *.ico);;All files (*)",
         )
         if not path:
             return
@@ -812,6 +836,8 @@ class MainWindow(QMainWindow):
         self.loaded_result = result
         self.entries = result.entries
         runtime = f"Python {result.python_version}" if result.python_version != "Not applicable" else result.properties.get("Architecture", "Image metadata" if result.format.startswith("Image ") else "Binary data")
+        if result.format.startswith('Lua'):
+            runtime = f"Lua VM {result.properties.get('Lua version', 'Unknown')}"
         self.package_summary.setText(f"{result.format}  /  {runtime}  /  {len(result.entries)} entries")
         self.package_summary.setToolTip(result.version_evidence)
         size = os.path.getsize(result.path)
@@ -839,6 +865,8 @@ class MainWindow(QMainWindow):
         ])
         self.status.setText(f"Loaded {len(self.entries)} entries from {Path(result.path).name}.")
         self._prime_marshal()
+        if result.format.startswith('Lua') and not self.current and self.entries:
+            self.show_module(self.entries[0])
         if self._pending_project:
             self._restore_project(self._pending_project)
             self._pending_project = None
@@ -872,6 +900,8 @@ class MainWindow(QMainWindow):
 
     def _prime_marshal(self) -> None:
         for entry in self.entries:
+            if entry.container == 'lua':
+                continue
             if entry.kind in (Kind.NATIVE, Kind.RESOURCE):
                 continue
             cookie_mismatch = (entry.python_version != "Unknown"
@@ -941,7 +971,11 @@ class MainWindow(QMainWindow):
         self._refresh_tab_labels()
         choices = available_modes(entry)
         default_mode = 'C# source' if entry.container == 'dotnet-code' else 'Image preview' if entry.content_type == 'image' else 'Metadata' if entry.content_type == 'metadata' else choices[0]
+        if entry.container == 'lua':
+            default_mode = 'Lua source' if 'Lua source' in choices else 'Lua bytecode' if 'Lua bytecode' in choices else 'Hex / Bytes'
         preferred_mode = self.tab_modes.get(self._entry_key(entry), default_mode if entry.container == 'dotnet-code' or entry.content_type in ('image', 'metadata') else self.mode.currentText())
+        if entry.container == 'lua':
+            preferred_mode = self.tab_modes.get(self._entry_key(entry), default_mode)
         self.mode.blockSignals(True)
         self.mode.clear()
         self.mode.addItems(choices)
@@ -957,7 +991,7 @@ class MainWindow(QMainWindow):
             ("Container", entry.container),
             ("Archive type", repr(entry.typecode)),
             ("Size", f"{entry.size:,} bytes"),
-            ("Detected Python", entry.python_version),
+            ('Lua version' if entry.container == 'lua' else "Detected Python", entry.code.version if entry.container == 'lua' and entry.code is not None else entry.python_version),
             ("Python magic", entry.pyc_magic.hex() or "Not stored on this entry"),
             ("Status", entry.status.value.replace("_", " ").title()),
             ("Notes", entry.notes or "-"),
@@ -1004,7 +1038,7 @@ class MainWindow(QMainWindow):
     def _receive_render(self, generation, original, rendered, mode, text, warnings):
         if generation != self._render_generation:
             return
-        if mode == 'approx':
+        if mode in ('approx', 'lua'):
             original.diagnostics = rendered.diagnostics
         self._rendered(original, mode, text, warnings)
 
@@ -1121,7 +1155,7 @@ class MainWindow(QMainWindow):
             # Refresh visible diagnostics without starting another render.
             self.meta.set_properties("Module properties", [
                 ("Name", entry.name), ("Kind", KIND_LABELS[entry.kind]),
-                ("Detected Python", entry.python_version),
+                ('Lua version' if entry.container == 'lua' else "Detected Python", entry.code.version if entry.container == 'lua' and entry.code is not None else entry.python_version),
                 ("Python magic", entry.pyc_magic.hex() or ("Not stored; using container" if entry.python_version != "Unknown" else "Not available")),
                 ("Status", entry.status.value.title()),
                 ("Recovery details", entry.notes or "No warnings"),
@@ -1146,6 +1180,20 @@ class MainWindow(QMainWindow):
         self._base64_decoder.show()
         self._base64_decoder.raise_()
         self._base64_decoder.activateWindow()
+
+    def _save_lua_text(self):
+        if not self.current or MODE_KEYS[self.mode.currentText()] not in ('lua','lua-bytecode'):
+            return
+        path, _ = QFileDialog.getSaveFileName(self, 'Save displayed Lua text', 'recovered.lua' if self.mode.currentText() == 'Lua source' else 'lua-bytecode.txt', 'Lua/text (*.lua *.txt)', options=QFileDialog.DontConfirmOverwrite)
+        if not path:
+            return
+        try:
+            with Path(path).open('x', encoding='utf-8') as stream:
+                stream.write(self.view.toPlainText())
+        except OSError as exc:
+            QMessageBox.warning(self, 'Lua text not saved', str(exc))
+            return
+        self.status.setText(f'Saved Lua inspection text to {path}.')
 
     def _open_byte_scratchpad(self) -> None:
         from .byte_scratchpad import ByteScratchpad

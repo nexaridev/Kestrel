@@ -26,9 +26,9 @@ def block_style(block):
     label = block.get("label", "")
     if operations & {"PUSH_EXC_INFO", "CHECK_EXC_MATCH", "CHECK_EG_MATCH", "POP_EXCEPT", "RERAISE", "RAISE_VARARGS"} or label.startswith("except "):
         category = "Exception"
-    elif operations & {"FOR_ITER", "GET_ITER", "GET_AITER", "GET_ANEXT", "END_ASYNC_FOR"}:
+    elif operations & {"FOR_ITER", "GET_ITER", "GET_AITER", "GET_ANEXT", "END_ASYNC_FOR", 'FORLOOP','FORPREP','TFORLOOP','TFORCALL','TFORPREP'}:
         category = "Loop"
-    elif any("JUMP" in name and "IF" in name for name in operations):
+    elif any("JUMP" in name and "IF" in name for name in operations) or operations & {'EQ','LT','LE','EQK','EQI','LTI','LEI','GTI','GEI','TEST','TESTSET'}:
         category = "Condition"
     elif any(name.startswith("CALL") for name in operations):
         category = "Call"

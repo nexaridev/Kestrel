@@ -28,7 +28,7 @@ class Welcome(QWidget):
         row.addWidget(button)
         row.addStretch()
         layout.addLayout(row)
-        label = QLabel("PyInstaller  ·  ZIPAPP  ·  PEX  ·  Wheel  ·  Egg  ·  PYC")
+        label = QLabel("PyInstaller  ·  ZIPAPP  ·  PEX  ·  PYC  ·  Lua / LUAC  ·  .NET")
         label.setObjectName("welcomeSubtitle")
         label.setAlignment(Qt.AlignCenter)
         layout.addWidget(label)

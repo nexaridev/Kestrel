@@ -17,6 +17,10 @@ from .core.flow import control_flow, scopes
 
 
 def compatible_code(entry):
+    if entry.container == 'lua':
+        if entry.code is None:
+            raise ValueError('Lua flow requires supported standard Lua bytecode; source text and LuaJIT are not decoded as PUC Lua.')
+        return entry.code
     if entry.source is not None:
         return compile(entry.source, entry.name, "exec", dont_inherit=True)
     local = f"{sys.version_info.major}.{sys.version_info.minor}"
@@ -50,7 +54,7 @@ def main(argv=None):
             sub.add_argument("--module", required=command == 'graph', help="Exact member name from inspect")
             sub.add_argument("--container", help="Disambiguate duplicate module names")
         if command == 'decompile':
-            sub.add_argument('--engine', choices=['auto', 'native', 'pycdc'], default='auto')
+            sub.add_argument('--engine', choices=['auto', 'native', 'pycdc', 'unluac'], default='auto')
         if command == 'graph':
             sub.add_argument("--scope", default="<module>", help="Scope path (listed in graph output)")
     check = commands.add_parser("check-source", help="Compile source to bytecode for syntax validation only; never execute it")
@@ -77,6 +81,7 @@ def main(argv=None):
             output = {"ok": True, "capabilities": [
                 {"format": "PyInstaller", "support": "container extraction; best-effort Python recovery"},
                 {"format": "Standalone PYZ / PYC", "support": "Python archive / bytecode inspection"},
+                {'format': 'Lua', 'support': 'source text; standard 5.1–5.4 chunk functions, bytecode, constants and flow; optional unluac source recovery'},
                 {"format": "zipapp / PEX / wheel / egg / ZIP", "support": "ZIP members and original-source inspection; nested archives remain resources"},
                 {"format": ".NET managed PE", "support": "C# / CIL through optional ILSpy; metadata, hex and strings"},
                 {"format": "Native Windows PE", "support": "headers, raw sections, hex and strings; no native decompilation"}],
@@ -102,9 +107,12 @@ def main(argv=None):
                       "offset_basis": "member payload" if args.module else "input file", "read_only": True}
         elif args.command == "doctor":
             decompiler = RecoveryDecompiler()
+            from .core.lua_backend import backend as lua_backend
+            import shutil
             output = {"ok": True, "python": sys.version.split()[0], "executable": sys.executable,
                       "magic": pyc.LOCAL_MAGIC.hex(), "decompiler": 'kestrel-native', "optional_pycdc": decompiler.path,
                       "pyinstaller_available": importlib.util.find_spec("PyInstaller") is not None,
+                      'unluac': str(lua_backend()) if lua_backend() else None, 'java': shutil.which('java'),
                       "graph_requires": "Bytecode compatible with this interpreter, or packaged source"}
         elif args.command == "check-source":
             with tokenize.open(args.path) as stream:
@@ -126,10 +134,26 @@ def main(argv=None):
             else:
                 matches = [e for e in result.entries if (not args.module or e.name == args.module) and
                            (not args.container or e.container == args.container)]
+                if args.command == 'decompile' and not args.module and result.format.startswith('Lua') and len(matches) > 1:
+                    matches = [entry for entry in matches if entry.code is not None and entry.code.main]
                 if len(matches) != 1:
                     raise ValueError("Module must match exactly one entry; use inspect and --container to select it.")
+                if args.command == 'decompile' and matches[0].content_type == 'lua-source':
+                    print(json.dumps({'ok':True,'language':'Lua','source':matches[0].source,'original_source':True,
+                                      'executed':False,'engine':'original-source'},ensure_ascii=True))
+                    return 0
                 code = compatible_code(matches[0])
                 if args.command == 'decompile':
+                    if matches[0].container == 'lua':
+                        if args.engine not in ('auto', 'unluac'):
+                            raise ValueError('Lua source recovery uses --engine unluac (or auto). Native Lua inspection is available through graph and the GUI bytecode view.')
+                        from .core.lua_backend import decompile as lua_decompile
+                        source, warnings = lua_decompile(code.chunk)
+                        output = {'ok':not any('failed' in w or 'unavailable' in w for w in warnings),
+                                  'language':'Lua', 'module':matches[0].name,'source':source,'warnings':warnings,
+                                  'complete':False,'verified':False,'executed':False,'engine':'unluac','whole_chunk':True}
+                        print(json.dumps(output, ensure_ascii=True))
+                        return 0 if output['ok'] else 1
                     decompiler = RecoveryDecompiler(args.engine)
                     source, warnings = decompiler.decompile(marshal.dumps(code), pyc.LOCAL_MAGIC)
                     output = {'ok': source is not None, 'module': matches[0].name, 'source': source,
@@ -138,6 +162,8 @@ def main(argv=None):
                     print(json.dumps(output, ensure_ascii=True))
                     return 0 if source is not None else 1
                 available = dict(scopes(code))
+                if matches[0].container == 'lua' and args.scope == '<module>':
+                    args.scope = next(iter(available))
                 if args.scope not in available:
                     raise ValueError("Unknown scope. Available scopes: " + ", ".join(available))
                 output = {"ok": True, "module": args.module, "scope": args.scope,

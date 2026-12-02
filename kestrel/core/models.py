@@ -38,8 +38,8 @@ class ModuleEntry:
     origin_path: str = ""
     diagnostics: str = ""
     python_version: str = "Unknown"
-    source: str | None = None    # Original source when present in a ZIP package.
-    code: object | None = None      # marshal.loads result when compatible.
+    source: str | None = None    # Packaged Python or original standalone Lua text.
+    code: object | None = None      # Compatible Python code object or native Lua Prototype.
 
     def label(self) -> str:
         return self.name

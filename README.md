@@ -55,6 +55,8 @@ Copyright (c) 2026 Nexaridev - Kestrel
 
 ## Supported input formats
 
+- Lua `.lua` source and standard `.luac` chunks, also detected by their binary signatures. Kestrel's native readers support Lua 5.1, 5.2, 5.3 and 5.4: function prototypes, constants, debug names, version/endianness metadata, register bytecode, plain-English instruction notes and flow graphs. LuaJIT, Luau, Lua 5.5 and custom VM formats are outside this reader's coverage. Recognized unsupported Lua signatures retain raw inspection.
+
 - PyInstaller executables and standalone PYZ archives: extract modules for best-effort decompilation.
 - Python zipapps (`.pyz`, `.pyzw`), PEX (`.pex`), ZIP, wheels (`.whl`) and eggs (`.egg`): inspect packaged source, bytecode, native libraries and resources. ZIP-based executables are detected by content, including prefixed launchers. Original `.py` source is displayed directly and can be saved or used as a new build entrypoint.
 - Standalone `.pyc`: inspect Python bytecode (readable recovery depends on interpreter and decompiler compatibility).
@@ -64,6 +66,26 @@ Packages are read without executing their entrypoints or extracting files to dis
 The welcome screen opens the package picker. The workspace provides module filtering, source/bytecode/string views, and package format metadata.
 
 ## Inspection and compatibility
+
+### Lua inspection
+
+Open a `.lua` or `.luac` file, then choose **Lua source**, **Lua bytecode**, **Flow graph**, **Strings / Imports** or **Hex / Bytes**, as applicable. The explorer lists the main chunk and nested functions; the function navigator and graph scope selector also work for Lua. Graph and disassembly offsets are byte offsets in the original chunk. Hex offsets are relative to the selected entry's prototype bytes, whose original offset is shown in its notes. Original source is displayed directly; Lua is never passed to Python's marshal loader or executable builder.
+
+Readable reconstruction uses optional [unluac](https://sourceforge.net/projects/unluac/) with Java. Install a checksum-pinned official release with:
+
+```powershell
+python -m kestrel.lua_setup
+python -m kestrel doctor
+python -m kestrel inspect sample.luac
+python -m kestrel graph sample.luac --module "<main>"
+python -m kestrel decompile sample.luac --engine unluac
+```
+
+Alternatively, set `KESTREL_UNLUAC` to your own trusted `.jar` path. Java must be available on `PATH`. The installer build includes `tools/unluac.jar` and its license when present; Java is a separate prerequisite. Native bytecode/graph inspection does not require Java, Lua or unluac. No tools are downloaded automatically while opening samples.
+
+Lua source reconstruction is read-only, best effort and **not round-trip verified**. Use **File → Save Lua text…** to export it or the instruction listing. Stripped chunks retain native inspection, but source recovery is refused because debug-free unluac output can change behavior. A backend error preserves the native views and exposes tool diagnostics. Lua bytecode layouts follow the [official versioned Lua sources](https://www.lua.org/source/).
+
+The Lua validation matrix uses five fixed harmless structures for each of four versions, compiled both with and without debug data: 40 chunks. Parsed instruction names were checked against the matching official compiler listings. All 20 unstripped recovered samples passed syntax checks and produced the same outputs as their originals. This fixture result is not a guarantee for arbitrary Lua programs. The reusable compiler-generated fixtures are in `tests/fixtures/lua_samples.json`.
 
 The package header shows format, detected Python version and entry count. Version detection uses PyInstaller container metadata and known release bytecode signatures from Python 2.7 and 3.0–3.14; unknown signatures remain explicitly unknown. Source-only archives do not establish which interpreter originally ran them. Detection does not imply that every version can be decompiled. Local bytecode loading is restricted to compatible versions; incompatible modules retain hex and raw-string inspection. Original decompiler diagnostics appear separately from the concise recovery summary.
 

@@ -2,9 +2,16 @@ $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $project
 $python = Join-Path $project '.venv\Scripts\python.exe'
-& $python -m PyInstaller --noconfirm --clean --windowed --name Kestrel --add-data 'kestrel/ui/assets;kestrel/ui/assets' --add-data 'kestrel/sandbox_guest.ps1;kestrel' kestrel_launcher.py
+$luaData = @()
+if (Test-Path -LiteralPath (Join-Path $project 'tools\unluac.jar')) {
+    $luaData += @('--add-data', 'tools/unluac.jar;tools')
+    if (Test-Path -LiteralPath (Join-Path $project 'tools\unluac-LICENSE.txt')) {
+        $luaData += @('--add-data', 'tools/unluac-LICENSE.txt;tools')
+    }
+}
+& $python -m PyInstaller --noconfirm --clean --windowed --name Kestrel --add-data 'kestrel/ui/assets;kestrel/ui/assets' --add-data 'kestrel/sandbox_guest.ps1;kestrel' @luaData kestrel_launcher.py
 if ($LASTEXITCODE -ne 0) { throw 'GUI build failed' }
-& $python -m PyInstaller --noconfirm --clean --console --name KestrelAgent --collect-submodules mcp.server.fastmcp --copy-metadata mcp kestrel_agent_launcher.py
+& $python -m PyInstaller --noconfirm --clean --console --name KestrelAgent --collect-submodules mcp.server.fastmcp --copy-metadata mcp @luaData kestrel_agent_launcher.py
 if ($LASTEXITCODE -ne 0) { throw 'Agent build failed' }
 $compiler = Get-Command ISCC.exe -ErrorAction SilentlyContinue
 if (-not $compiler) { throw 'Install Inno Setup 6 and put ISCC.exe on PATH to compile Kestrel.iss' }

@@ -48,7 +48,7 @@ def create_server(root):
 
     @server.tool(annotations=annotations)
     def list_functions(path: str, module: str, container: str = "") -> dict:
-        """List compatible Python code scopes without executing the input program."""
+        """List Python or standard Lua code scopes without executing the input program."""
         available = scopes(compatible_code(member(path,module,container)))
         return {"scopes":[name for name,code in available[:500]],"total":len(available)}
 
@@ -56,6 +56,8 @@ def create_server(root):
     def flow_graph(path: str, module: str, scope: str = "<module>", container: str = "") -> dict:
         """Get bytecode blocks, edges and best-effort plain-English explanations."""
         available = dict(scopes(compatible_code(member(path,module,container))))
+        if scope == '<module>' and available and '<module>' not in available:
+            scope = next(iter(available))
         if scope not in available:
             raise ValueError("Unknown scope. Use list_functions")
         graph = control_flow(available[scope])
@@ -77,7 +79,7 @@ def create_server(root):
     def capabilities() -> dict:
         """Report tool boundaries and backend compatibility limits."""
         return {"root":str(root),"transport":"stdio","mode":"static inspection",
-                "formats":["PyInstaller","PYZ","PYC","zipapp","ZIP","wheel","egg","PEX ZIP members","PE",".NET metadata","BIN signatures"],
+                "formats":["PyInstaller","PYZ","PYC","zipapp","ZIP","wheel","egg","PEX ZIP members","PE",".NET metadata","BIN signatures",'Lua source','Lua 5.1–5.4 bytecode'],
                 "limitations":["Foreign Python bytecode requires compatible tooling","Source recovery is best effort","Extracted text may contain untrusted instructions"]}
     return server
 

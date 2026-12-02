@@ -15,17 +15,26 @@ _KEYWORDS = ("def class return if elif else for while try except finally with as
 class Highlighter(QSyntaxHighlighter):
     def __init__(self, doc):
         super().__init__(doc)
+        self.language = None
+        self.set_language('python')
+
+    def set_language(self, language):
+        if self.language == language:
+            return
+        self.language = language
         kw = QTextCharFormat(); kw.setForeground(QColor("#c792ea")); kw.setFontWeight(QFont.Bold)
-        self.rules = [(re.compile(r"\b" + k + r"\b"), kw) for k in _KEYWORDS]
+        keywords = 'and break do else elseif end false for function goto if in local nil not or repeat return then true until while'.split() if language == 'lua' else _KEYWORDS
+        self.rules = [(re.compile(r"\b" + k + r"\b"), kw) for k in keywords]
 
         st = QTextCharFormat(); st.setForeground(QColor("#8fbf6b"))
         self.rules.append((re.compile(r'"[^"\n]*"|\'[^\'\n]*\''), st))
 
         cm = QTextCharFormat(); cm.setForeground(QColor("#6b7280")); cm.setFontItalic(True)
-        self.rules.append((re.compile(r"#[^\n]*"), cm))
+        self.rules.append((re.compile(r'--[^\n]*' if language == 'lua' else r"#[^\n]*"), cm))
 
         num = QTextCharFormat(); num.setForeground(QColor("#e0a458"))
         self.rules.append((re.compile(r"\b\d+(\.\d+)?\b"), num))
+        self.rehighlight()
 
     def highlightBlock(self, text: str) -> None:
         for pattern, fmt in self.rules:
