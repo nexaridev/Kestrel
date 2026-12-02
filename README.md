@@ -6,11 +6,11 @@ A desktop static-analysis workbench by Nexaridev. Explore modules, inspect bytec
 
 Development preview · Python 3.10+ · PySide6 desktop application
 
-**Python Recovery Workbench** for inspecting packed Python applications and editing best-effort recovered source.
+**Recovery Workbench** for inspecting packed applications and editing recovered Python source.
 
 Recovered code is approximate. Decompilation can lose names or control flow and may fail on newer Python versions. Compare it with the Bytecode view before relying on it.
 If pycdc marks output as incomplete, reports unsupported bytecode, or emits invalid Python syntax, Kestrel labels the module **Partial** and disables saving/building that reconstruction. The displayed source is still useful as a clue, but missing branches (including apparent `return None` paths) cannot be safely inferred from that output.
-Python recovery uses an external pycdc installation. Local patched builds may support additional opcodes. Unsupported bytecode remains visibly marked and recovery is best effort.
+Python recovery now starts with Kestrel's built-in bytecode-to-AST engine. It emits Python source, recompiles that source without executing it, and checks scope signatures, instructions, closures and exception tables against the original. Optional pycdc is a secondary backend when it recovers more verified scopes. Unsupported regions remain explicitly partial and read-only.
 
 ## Run from source
 
@@ -21,13 +21,17 @@ python -m pip install -e ".[build]"
 python -m kestrel
 ```
 
-`pycdc` is optional but required for Approx. Python output. Put `pycdc.exe` in `tools`, or add it to `PATH`. The app also checks `KESTREL_DECOMPILER`.
+`pycdc` is optional. Put `pycdc.exe` in `tools`, add it to `PATH`, or configure `KESTREL_DECOMPILER` to enable the secondary backend. The native engine works without it.
+
+Native recovery supports common assignments, imports, arithmetic, calls, classes, methods, defaults, lambda closures, f-strings, branches, loops, chained comparison guards and supported try/except layouts. It requires bytecode matching the running Python interpreter and is currently regression-tested on Python 3.12. Generators, async code, complex comprehensions, with/finally and other unsupported layouts can remain partial. This is not universal Python-version or packager coverage.
 
 ## Edit and build
 
 Select an application script or Python module and edit it in Approx. Python mode. Use **Save Python** or `Ctrl+S` to save a `.py` copy. Native extensions and resources are read-only.
 
-**Build saved Python** uses the saved `.py` file as the executable's entrypoint and creates a new, uniquely named `*-rebuilt` output directory. The optional module picker can include multiple supporting `.py` files in the same executable; these are bundled as importable modules, not additional entrypoints. It does not modify or replace the executable that was opened, recreate the original PyInstaller archive, or automatically restore bundled non-Python resources.
+Use **Change values…** to edit literal assignments (strings, numbers, booleans, lists and dictionaries) in a table, or change the source directly. **Build edited EXE…** takes the current unsaved source, asks for one new EXE filename, validates syntax, and builds a separate executable. It does not require a prior Save Python step. The source snapshot and build log tail remain in a unique `*-rebuilt` folder next to the export; existing files are never overwritten.
+
+**File → Advanced build from saved Python…** retains the optional picker for supporting `.py` modules. Builds use the selected module as the entrypoint and dependencies available in the build environment. Additional original bundled assets and resources are not restored automatically. This creates a new PyInstaller executable; it does not patch the opened executable in place or reproduce its original packaging.
 
 ## Controls
 

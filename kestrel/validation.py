@@ -17,7 +17,7 @@ import zipapp
 import zipfile
 
 from .core.analysis import analyze
-from .core.decompiler import ExternalDecompiler, output_is_incomplete
+from .core.decompiler import RecoveryDecompiler as ExternalDecompiler, output_is_incomplete
 from .core.flow import control_flow, scopes
 from .core import pyc
 

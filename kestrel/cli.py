@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import marshal
 import subprocess
 import sys
 import tokenize
@@ -11,7 +12,7 @@ from pathlib import Path
 
 from .core import pyc
 from .core.analysis import analyze
-from .core.decompiler import ExternalDecompiler
+from .core.decompiler import RecoveryDecompiler, output_is_incomplete
 from .core.flow import control_flow, scopes
 
 
@@ -42,12 +43,15 @@ def main(argv=None):
     hexadecimal.add_argument("--offset", type=lambda s: int(s, 0), default=0)
     hexadecimal.add_argument("--length", type=lambda s: int(s, 0), default=256)
     commands.add_parser("doctor", help="Report interpreter, optional build tools and decompiler discovery")
-    for command in ("inspect", "graph"):
+    for command in ("inspect", "graph", "decompile"):
         sub = commands.add_parser(command)
         sub.add_argument("path")
-        if command == "graph":
-            sub.add_argument("--module", required=True, help="Exact member name from inspect")
+        if command in ("graph", "decompile"):
+            sub.add_argument("--module", required=command == 'graph', help="Exact member name from inspect")
             sub.add_argument("--container", help="Disambiguate duplicate module names")
+        if command == 'decompile':
+            sub.add_argument('--engine', choices=['auto', 'native', 'pycdc'], default='auto')
+        if command == 'graph':
             sub.add_argument("--scope", default="<module>", help="Scope path (listed in graph output)")
     check = commands.add_parser("check-source", help="Compile source to bytecode for syntax validation only; never execute it")
     check.add_argument("path")
@@ -97,9 +101,9 @@ def main(argv=None):
             output = {"ok": True, "offset": args.offset, "length": len(data), "hex": data.hex(),
                       "offset_basis": "member payload" if args.module else "input file", "read_only": True}
         elif args.command == "doctor":
-            decompiler = ExternalDecompiler()
+            decompiler = RecoveryDecompiler()
             output = {"ok": True, "python": sys.version.split()[0], "executable": sys.executable,
-                      "magic": pyc.LOCAL_MAGIC.hex(), "decompiler": str(decompiler.path) if decompiler.available else None,
+                      "magic": pyc.LOCAL_MAGIC.hex(), "decompiler": 'kestrel-native', "optional_pycdc": decompiler.path,
                       "pyinstaller_available": importlib.util.find_spec("PyInstaller") is not None,
                       "graph_requires": "Bytecode compatible with this interpreter, or packaged source"}
         elif args.command == "check-source":
@@ -120,11 +124,19 @@ def main(argv=None):
                          "magic": e.pyc_magic.hex() or None, "original_source": e.source is not None}
                         for e in result.entries]}
             else:
-                matches = [e for e in result.entries if e.name == args.module and
+                matches = [e for e in result.entries if (not args.module or e.name == args.module) and
                            (not args.container or e.container == args.container)]
                 if len(matches) != 1:
                     raise ValueError("Module must match exactly one entry; use inspect and --container to select it.")
                 code = compatible_code(matches[0])
+                if args.command == 'decompile':
+                    decompiler = RecoveryDecompiler(args.engine)
+                    source, warnings = decompiler.decompile(marshal.dumps(code), pyc.LOCAL_MAGIC)
+                    output = {'ok': source is not None, 'module': matches[0].name, 'source': source,
+                              'warnings': warnings, 'complete': source is not None and not output_is_incomplete(warnings),
+                              'executed': False, 'engine': args.engine}
+                    print(json.dumps(output, ensure_ascii=True))
+                    return 0 if source is not None else 1
                 available = dict(scopes(code))
                 if args.scope not in available:
                     raise ValueError("Unknown scope. Available scopes: " + ", ".join(available))

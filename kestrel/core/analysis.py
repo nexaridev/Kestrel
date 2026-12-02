@@ -175,6 +175,8 @@ class _Signals(QObject):
 
 
 def concise_decompiler_warnings(entry: ModuleEntry, warnings: list[str]) -> list[str]:
+    if warnings and warnings[0].startswith('Kestrel native recovery incomplete:'):
+        return warnings[:1]
     if not output_is_incomplete(warnings):
         return warnings
     if entry.kind in (Kind.THIRD_PARTY, Kind.STDLIB):

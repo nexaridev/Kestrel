@@ -19,8 +19,9 @@ from ..core.build import (
     reserve_build_directory,
     resolve_python_modules,
     validate_sources,
+    prepare_quick_build,
 )
-from ..core.decompiler import ExternalDecompiler, output_is_incomplete
+from ..core.decompiler import RecoveryDecompiler, output_is_incomplete
 from ..core.models import Kind, ModuleEntry, Status
 from .code_view import CodeView
 from .meta_panel import MetaPanel
@@ -85,7 +86,7 @@ class MainWindow(QMainWindow):
             self.icon_path = self.icon_path.with_suffix(".svg")
         if self.icon_path.is_file():
             self.setWindowIcon(QIcon(str(self.icon_path)))
-        self.decompiler = ExternalDecompiler()
+        self.decompiler = RecoveryDecompiler()
         self.pool = QThreadPool.globalInstance()
         self.loaded_result = None
         self.entries: list[ModuleEntry] = []
@@ -97,6 +98,7 @@ class MainWindow(QMainWindow):
         self.active_build_inputs: list[Path] = []
         self.active_build_directory: Path | None = None
         self.active_build_name = ""
+        self.active_export_target = None
         self.build_output = ""
         self.source_buffers: dict[tuple[str, str], str] = {}
         self.saved_sources: dict[tuple[str, str], Path] = {}
@@ -121,7 +123,8 @@ class MainWindow(QMainWindow):
         self.save_action.setShortcut(QKeySequence.Save)
         self.save_as_action = QAction("Save Python As...", self)
         self.save_as_action.setShortcut(QKeySequence("Ctrl+Shift+S"))
-        self.build_action = QAction("Build saved Python...", self)
+        self.build_action = QAction("Build edited EXE…", self)
+        self.values_action = QAction('Change values…', self)
         self.find_action = QAction("Find...", self)
 
         self.menus = QMenuBar()
@@ -133,6 +136,7 @@ class MainWindow(QMainWindow):
         file_menu.addAction(self.save_action)
         file_menu.addAction(self.save_as_action)
         file_menu.addAction(self.build_action)
+        file_menu.addAction('Advanced build from saved Python…', self.build_saved_python)
         file_menu.addSeparator()
         export_action = file_menu.addAction("Export selected bytes...")
         export_action.triggered.connect(self.export_selected_bytes)
@@ -149,6 +153,7 @@ class MainWindow(QMainWindow):
         window_menu.addAction("Maximize / Restore", self._toggle_maximized)
         edit_menu = self.menus.addMenu("&Edit")
         edit_menu.addAction(self.find_action)
+        edit_menu.addAction(self.values_action)
         scratchpad_action = edit_menu.addAction("Byte Scratchpad...")
         scratchpad_action.triggered.connect(self._open_byte_scratchpad)
 
@@ -325,7 +330,7 @@ class MainWindow(QMainWindow):
             brand_row.addWidget(icon_label)
         brand_row.addWidget(brand)
         brand_row.addWidget(brand_tag)
-        for action in (self.open_action, self.save_action, self.build_action):
+        for action in (self.open_action, self.save_action, self.values_action, self.build_action):
             button = QToolButton()
             button.setDefaultAction(action)
             brand_row.addWidget(button)
@@ -577,7 +582,7 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "About Kestrel", (
             f"Kestrel {__version__}\nStatic analysis and recovery workbench\n\n"
             f"Python {sys.version.split()[0]}\n"
-            f"Python decompiler: {self.decompiler.path or 'Unavailable'}\n"
+            f"Python recovery: Kestrel native engine\nOptional pycdc: {self.decompiler.path or 'Not installed'}\n"
             f"Managed decompiler: {backend() or 'Unavailable'}\n\n{COPYRIGHT}"
         ))
 
@@ -609,7 +614,8 @@ class MainWindow(QMainWindow):
         self.open_action.triggered.connect(lambda: self.open_file())
         self.save_action.triggered.connect(lambda: self.save_python())
         self.save_as_action.triggered.connect(lambda: self.save_python(save_as=True))
-        self.build_action.triggered.connect(lambda: self.build_saved_python())
+        self.build_action.triggered.connect(self.build_edited_exe)
+        self.values_action.triggered.connect(self._change_values)
         self.find_action.triggered.connect(lambda: self._open_find())
         self.find_input.returnPressed.connect(self._find_text)
         self.find_input.textChanged.connect(lambda: self.find_result.clear())
@@ -665,8 +671,9 @@ class MainWindow(QMainWindow):
         self.save_action.setEnabled(editable)
         self.save_as_action.setEnabled(editable)
         self.build_action.setEnabled(editable and self.build_process is None)
+        self.values_action.setEnabled(editable)
         self.build_action.setToolTip(
-            "Build a new executable from saved Python source."
+            "Build the current edits into a new EXE. Dependencies come from the build environment; use Advanced build for extra modules."
             if editable else "Build unavailable: select original source or a reliable reconstruction in Approx. Python. Bytecode fallback is inspection-only."
         )
 
@@ -1133,6 +1140,35 @@ class MainWindow(QMainWindow):
         self._update_actions()
         return True
 
+    def _change_values(self):
+        if not self._can_edit():
+            return
+        from .value_editor import ValueEditor
+        try:
+            dialog = ValueEditor(self.view.toPlainText(), self)
+        except SyntaxError as exc:
+            QMessageBox.warning(self, 'Fix source syntax first', str(exc))
+            return
+        if dialog.exec() and dialog.result_source is not None:
+            self.view.setPlainText(dialog.result_source)
+            self.status.setText('Values updated in the source editor. Use Build edited EXE to export an executable.')
+
+    def build_edited_exe(self):
+        if not self.current or not self._can_edit() or self.build_process is not None:
+            return
+        if importlib.util.find_spec('PyInstaller') is None:
+            QMessageBox.warning(self, 'Build tools unavailable', 'Install build tools with: python -m pip install "kestrel[build]"')
+            return
+        name = Path(self.current.name).stem + '-edited.exe'
+        path, _ = QFileDialog.getSaveFileName(self, 'Save edited executable', str(Path.home() / name), 'Executable (*.exe)', options=QFileDialog.DontConfirmOverwrite)
+        if not path:
+            return
+        try:
+            source, output = prepare_quick_build(self.view.toPlainText(), Path(path))
+            self._start_build(source, output, [], [], Path(path))
+        except (OSError, ValueError, SyntaxError) as exc:
+            QMessageBox.warning(self, 'Cannot build edited EXE', str(exc))
+
     def build_saved_python(self) -> None:
         if not self.current or not self._can_edit() or self.build_process is not None:
             return
@@ -1195,7 +1231,14 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Cannot create build directory", str(exc))
             return
 
+        self._start_build(source, output_dir, modules, support_sources)
+
+    def _start_build(self, source, output_dir, modules, support_sources, export_target=None):
+        arguments = pyinstaller_arguments(source, output_dir, modules)
+        for folder in ('_work', '_spec'):
+            (output_dir / folder).mkdir(exist_ok=True)
         name = source.stem
+        self.active_export_target = export_target
         self.active_build_source = source
         self.active_build_inputs = list(dict.fromkeys([
             source.resolve(), *support_sources,
@@ -1237,6 +1280,7 @@ class MainWindow(QMainWindow):
             self.active_build_inputs = []
             self.active_build_directory = None
             self.active_build_name = ""
+            self.active_export_target = None
             self._update_actions()
 
     def _build_finished(self, exit_code: int, _exit_status) -> None:
@@ -1251,13 +1295,28 @@ class MainWindow(QMainWindow):
         self.active_build_inputs = []
         self.active_build_directory = None
         self.active_build_name = ""
+        export_target = self.active_export_target
+        self.active_export_target = None
         if not source or not output_dir:
             return
+        try:
+            (output_dir / 'build.log').write_text(self.build_output, encoding='utf-8')
+        except OSError:
+            pass
         if exit_code == 0:
             executable = output_dir / f"{output_name}{'.exe' if os.name == 'nt' else ''}"
             if not executable.is_file():
                 self.status.setText("Build finished, but the expected output file was not found.")
                 return
+            if export_target:
+                try:
+                    import shutil
+                    with executable.open('rb') as original, export_target.open('xb') as exported:
+                        shutil.copyfileobj(original, exported)
+                except OSError as exc:
+                    QMessageBox.warning(self, 'EXE built; export failed', f'The built EXE is available at {executable}.\n\n{exc}')
+                    return
+                executable = export_target
             self.status.setText(f"Build complete: {executable}")
             self.meta.set_properties("Build output", [
                 ("Executable", str(executable)),
@@ -1274,7 +1333,7 @@ class MainWindow(QMainWindow):
     def _sync_decompiler_note(self) -> None:
         if self.decompiler.available:
             self.banner.setText(BANNER)
-            self.banner.setToolTip(f"Decompiler: {self.decompiler.path}")
+            self.banner.setToolTip(f"Kestrel native recovery; optional pycdc: {self.decompiler.path or 'not installed'}")
         else:
             self.banner.setText(
                 BANNER + " Approximate output requires pycdc; install it in ./tools or add it to PATH."

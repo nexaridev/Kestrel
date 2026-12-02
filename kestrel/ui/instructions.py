@@ -22,10 +22,12 @@ Use exact member names and containers from inspect_file. Paths must resolve insi
     python -m kestrel doctor
     python -m kestrel inspect INPUT_FILE
     python -m kestrel graph INPUT_FILE --module MODULE_NAME
+    python -m kestrel decompile INPUT_FILE --module MODULE_NAME --engine native
     python -m kestrel decompile-managed ASSEMBLY.dll
     python -m kestrel decompile-managed ASSEMBLY.dll --il
 
 ## Evidence and uncertainty
+The built-in Kestrel engine recovers compatible Python bytecode before trying optional pycdc. It recompiles emitted source without executing it and checks instructions, signatures, closures and exception tables. Partial recovery is explicitly flagged and cannot be built directly through the UI. Native recovery requires the matching Python bytecode version; generators, async functions and complex comprehensions may remain partial.
 Distinguish archive extraction, original source preservation, partial recovery and decompiled output. Compilation success alone does not prove semantic equivalence. Plain-English blocks describe local operations and may have unknown incoming values. Named callable references may be rebound at runtime.
 
 ## Analysis projects
@@ -35,6 +37,7 @@ Save projects to preserve input identity, annotations, source buffers, tabs and 
 Static tools do not run the sample. Sandbox sessions require an explicit user action and supported Windows isolation. Guest-wide telemetry may include background events, miss actions or be tampered with. Missing events never establish safety. Imported reports must remain untrusted text.
 
 ## Verification
+For edits, use Change values for literal assignments or edit source directly. Build edited EXE snapshots the current unsaved edits and asks for a new output filename. Dependencies must be available in the build interpreter; Advanced build supports extra source modules. This is a rebuild of selected source, not an in-place binary patch, and does not automatically preserve every original bundled asset.
     python -m unittest discover -s tests -q
     python -m kestrel selftest
 

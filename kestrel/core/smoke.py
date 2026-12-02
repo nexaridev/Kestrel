@@ -30,6 +30,11 @@ def selftest(build=False):
         if not any(edge['kind'] == 'branch' for edge in graph['edges']):
             raise ValueError("Control-flow graph smoke check failed")
         checks.append("source syntax and branch graph")
+        from .recovery import recover
+        recovery = recover(code)
+        if not recovery.complete:
+            raise ValueError('Kestrel native bytecode recovery smoke check failed')
+        checks.append('Kestrel native recovery with verified bytecode round trip')
         if build:
             output = root / "output"
             output.mkdir()

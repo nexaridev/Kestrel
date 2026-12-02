@@ -102,3 +102,19 @@ def validate_sources(paths: Iterable[Path]) -> None:
         with tokenize.open(path) as stream:
             source = stream.read()
         compile(source, str(path), "exec", dont_inherit=True)
+
+
+def prepare_quick_build(source_text: str, destination: Path) -> tuple[Path, Path]:
+    """Snapshot current edits without requiring a separate Save Python step."""
+    destination = destination.resolve()
+    if destination.exists():
+        raise FileExistsError('Choose a new filename. Existing files are never overwritten.')
+    if destination.suffix.lower() != '.exe':
+        raise ValueError('Choose an .exe filename.')
+    compile(source_text, '<edited-source>', 'exec', dont_inherit=True)
+    output = reserve_build_directory(destination.parent, destination.stem)
+    sources = output / '_sources'
+    sources.mkdir()
+    source = sources / (destination.stem + '.py')
+    source.write_text(source_text, encoding='utf-8')
+    return source, output

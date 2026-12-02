@@ -11,7 +11,7 @@ import sys
 from .validation import SAMPLES
 from .core.analysis import analyze
 from .core import pyc
-from .core.decompiler import ExternalDecompiler, output_is_incomplete
+from .core.decompiler import RecoveryDecompiler as ExternalDecompiler, output_is_incomplete
 
 C_SAMPLES = [
     "int add(int a,int b){return a+b;} int main(){return add(1,2)==3?0:1;}",

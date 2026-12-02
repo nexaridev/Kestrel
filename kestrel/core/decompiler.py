@@ -1334,3 +1334,54 @@ class ExternalDecompiler:
             "# " + "-" * 66 + "\n\n"
         )
         return banner + text, warns
+
+
+class RecoveryDecompiler(ExternalDecompiler):
+    """Kestrel recovery first, with optional pycdc fallback for other patterns."""
+
+    def __init__(self, engine='auto'):
+        super().__init__()
+        if engine not in ('auto', 'native', 'pycdc'):
+            raise ValueError('Unknown recovery engine.')
+        self.engine = engine
+
+    @property
+    def available(self):
+        return True
+
+    def decompile(self, payload, magic):
+        if self.engine == 'pycdc':
+            return super().decompile(payload, magic)
+        native = None
+        native_warnings = []
+        if magic and magic != pyc.LOCAL_MAGIC:
+            native_warnings = ['Kestrel native recovery requires bytecode matching the running Python interpreter.']
+        else:
+            try:
+                if len(payload) > 64 << 20:
+                    raise ValueError('Payload exceeds the 64 MiB recovery limit.')
+                original = marshal.loads(payload)
+                from .recovery import recover
+                native = recover(original)
+            except (ValueError, TypeError, EOFError, IndexError, KeyError, RecursionError) as exc:
+                native_warnings = [f'Kestrel native recovery incomplete: {exc}']
+            else:
+                if native.complete:
+                    return native.source, []
+                native_warnings = [f'Kestrel native recovery incomplete: {len(native.verified)} scopes verified; {len(native.problems)} need further recovery.']
+                native_warnings.extend(f'{name}: {reason}' for name, reason in native.problems.items())
+        if self.engine == 'auto' and self.path:
+            external, warnings = super().decompile(payload, magic)
+            if external and not output_is_incomplete(warnings):
+                return external, warnings
+            if external and native:
+                try:
+                    compiled = compile(external, '<external-recovery-check>', 'exec', dont_inherit=True)
+                    matched = len(_code_objects(original)) - len(_bytecode_mismatches(original, compiled))
+                except (SyntaxError, ValueError, TypeError, UnboundLocalError):
+                    matched = 0
+                if matched > len(native.verified):
+                    return external, warnings
+            if native is None:
+                return external, native_warnings + warnings
+        return (native.source if native else None), native_warnings
