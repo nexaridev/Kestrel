@@ -40,6 +40,9 @@ class ModuleEntry:
     python_version: str = "Unknown"
     source: str | None = None    # Packaged Python or original standalone Lua text.
     code: object | None = None      # Compatible Python code object or native Lua Prototype.
+    confidence: str = 'unresolved'
+    provenance: dict = field(default_factory=dict)
+    evidence: dict = field(default_factory=dict)
 
     def label(self) -> str:
         return self.name

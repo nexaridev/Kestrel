@@ -104,5 +104,24 @@ def inspect_bin(path):
         message = ('No supported embedded files were found. This binary may use a custom archive format, compression, '
                    'or encryption. Random strings are not recovered source code. Raw bytes remain available for inspection.')
         entries.append(asset_entry('Inspection report.txt', message.encode(), 'bin'))
-    entries.append(ModuleEntry("Raw binary", Kind.RESOURCE, "bin", payload=data, size=len(data), status=Status.EXTRACTED))
+    raw = asset_entry('Raw binary',data,'bin',str(Path(path).resolve()))
+    raw.content_type = 'blob'
+    raw.provenance = {'source_file':str(Path(path).resolve()),'offset':0,'length':len(data),'offset_basis':'original file bytes'}
+    entries.append(raw)
+    for entry in entries:
+        if entry.container == 'bin-carved':
+            offset = int(entry.name.split('@0x')[1].split('.')[0],16)
+            entry.provenance = {'source_file':str(Path(path).resolve()),'offset':offset,
+                                'length':len(entry.payload),'offset_basis':'original file bytes'}
+            entry.confidence = 'guessed'
+        elif entry.name.startswith(('wav@0x','webp@0x')):
+            offset = int(entry.name.split('@0x')[1].split('.')[0],16)
+            entry.provenance = {'source_file':str(Path(path).resolve()),'offset':offset,'length':len(entry.payload),'offset_basis':'original file bytes'}
+            entry.confidence = 'guessed'
+        elif entry.name.startswith('zip@'):
+            offset = int(entry.name.split('@')[1].split('/')[0],16)
+            entry.provenance = {'source_file':str(Path(path).resolve()),'zip_file_offset':offset,
+                                'archive_entry':entry.name.split('/',1)[1],'offset_basis':'decompressed ZIP member bytes',
+                                'length':len(entry.payload),'offset':0}
+            entry.confidence = 'verified'
     return "Binary signature inspection", entries, warnings, {"Scan bytes": str(len(data)), "Embedded candidates / members": str(count), "Limits": "64 MiB scan; PNG/JPEG/ZIP/WAVE/WebP signatures; custom/encrypted formats need a reader"}

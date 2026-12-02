@@ -6,6 +6,9 @@ import types
 
 
 def scopes(code: types.CodeType):
+    from .native_refs import NativeGraph
+    if isinstance(code, NativeGraph):
+        return [('Native calls (guessed)', code)]
     from .lua import Prototype, scopes as lua_scopes
     if isinstance(code, Prototype):
         return lua_scopes(code)
@@ -20,6 +23,9 @@ def scopes(code: types.CodeType):
 
 
 def control_flow(code: types.CodeType) -> dict:
+    from .native_refs import NativeGraph
+    if isinstance(code, NativeGraph):
+        return code.graph
     from .lua import Prototype, control_flow as lua_flow
     if isinstance(code, Prototype):
         return lua_flow(code)

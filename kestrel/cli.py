@@ -17,6 +17,8 @@ from .core.flow import control_flow, scopes
 
 
 def compatible_code(entry):
+    if entry.content_type == 'native-graph':
+        return entry.code
     if entry.container == 'lua':
         if entry.code is None:
             raise ValueError('Lua flow requires supported standard Lua bytecode; source text and LuaJIT are not decoded as PUC Lua.')
@@ -47,6 +49,12 @@ def main(argv=None):
     hexadecimal.add_argument("--offset", type=lambda s: int(s, 0), default=0)
     hexadecimal.add_argument("--length", type=lambda s: int(s, 0), default=256)
     commands.add_parser("doctor", help="Report interpreter, optional build tools and decompiler discovery")
+    detection = commands.add_parser('detect',help='File overview with compiler, linker, packer and protector evidence')
+    detection.add_argument('path')
+    evidence = commands.add_parser('evidence',help='Measured blob facts and provenance; optional extracted member')
+    evidence.add_argument('path')
+    evidence.add_argument('--module')
+    evidence.add_argument('--container')
     for command in ("inspect", "graph", "decompile"):
         sub = commands.add_parser(command)
         sub.add_argument("path")
@@ -114,6 +122,33 @@ def main(argv=None):
                       "pyinstaller_available": importlib.util.find_spec("PyInstaller") is not None,
                       'unluac': str(lua_backend()) if lua_backend() else None, 'java': shutil.which('java'),
                       "graph_requires": "Bytecode compatible with this interpreter, or packaged source"}
+        elif args.command in ('detect','evidence'):
+            if args.command == 'evidence' and not args.module:
+                from .core.blob_evidence import facts
+                target=Path(args.path)
+                if target.stat().st_size>64 << 20:
+                    raise ValueError('Evidence input exceeds 64 MiB')
+                output={'ok':True,'provenance':{'source_file':str(target.resolve()),'offset':0,'offset_basis':'original file bytes'},
+                        'measurements':facts(target.read_bytes())}
+            else:
+                result=analyze(args.path)
+                if result.error:
+                    raise ValueError(result.error)
+                if args.command=='detect':
+                    item=next((e for e in result.entries if e.content_type=='detection'),None)
+                    if item is None:
+                        output={'ok':True,'format':result.format,'properties':result.properties,'warnings':result.warnings,
+                                'protector_status':'unresolved; no PE detection overview for this format'}
+                    else:
+                        output={'ok':True,**json.loads(item.source)}
+                else:
+                    matches=[e for e in result.entries if e.name==args.module and (not args.container or e.container==args.container)]
+                    if len(matches)!=1:
+                        raise ValueError('Select exactly one entry with --module and optional --container')
+                    from .core.blob_evidence import facts
+                    item=matches[0]
+                    output={'ok':True,'name':item.name,'confidence':item.confidence,'provenance':item.provenance,
+                            'measurements':item.evidence or facts(item.payload)}
         elif args.command == "check-source":
             with tokenize.open(args.path) as stream:
                 source = stream.read()
@@ -130,6 +165,9 @@ def main(argv=None):
                         {"name": e.name, "container": e.container, "kind": e.kind.value,
                          "size": e.size, "python_version": e.python_version,
                          "content_type": e.content_type, "origin_path": e.origin_path,
+                         "confidence":e.confidence,"provenance":e.provenance,
+                         "magic_type":e.evidence.get('magic_type','unknown'),
+                         "entropy_bits_per_byte":e.evidence.get('entropy_bits_per_byte'),
                          "magic": e.pyc_magic.hex() or None, "original_source": e.source is not None}
                         for e in result.entries]}
             else:
@@ -137,7 +175,7 @@ def main(argv=None):
                            (not args.container or e.container == args.container)]
                 if args.command == 'decompile' and not args.module and result.format.startswith('Lua') and len(matches) > 1:
                     matches = [entry for entry in matches if entry.code is not None and entry.code.main]
-                if args.command == 'decompile' and not args.module and result.format.startswith('Bebras'):
+                if args.command == 'decompile' and not args.module and result.format in ('Binary with Lua', 'Length-prefixed zlib archive'):
                     matches = [entry for entry in matches if entry.kind.value == 'entrypoint']
                 if len(matches) != 1:
                     raise ValueError("Module must match exactly one entry; use inspect and --container to select it.")

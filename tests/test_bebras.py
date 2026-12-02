@@ -37,8 +37,13 @@ class BebrasTests(unittest.TestCase):
             p.write_bytes(archive(members))
             result = analyze(str(p))
         self.assertIsNone(result.error)
-        self.assertEqual(result.format, 'Bebras VFS archive')
+        self.assertEqual(result.format, 'Length-prefixed zlib archive')
         source, text, svg = result.entries
+        self.assertEqual(source.confidence,'verified')
+        self.assertEqual(source.provenance['offset_basis'],'decompressed archive bytes')
+        body=zlib.decompress(archive(members)[4:])
+        offset=source.provenance['offset']
+        self.assertEqual(body[offset:offset+source.size],source.payload)
         self.assertIn('Lua source', available_modes(source))
         self.assertNotIn('Approx. Python', available_modes(source))
         self.assertEqual(RenderTask(source, 'lua', ExternalDecompiler())._render()[0], members[0][1].decode())
@@ -71,9 +76,9 @@ class BebrasTests(unittest.TestCase):
             (root / 'data_jr.bin').write_bytes(b'encrypted example')
             result = analyze(str(exe))
             self.assertIsNone(result.error)
-            self.assertTrue(result.format.startswith('Bebras application'))
+            self.assertEqual(result.format, 'Binary with Lua')
             self.assertTrue(any(e.name.endswith('/Bebras_main.lua') for e in result.entries))
-            self.assertTrue(any(e.name.endswith('Archive status.txt') for e in result.entries))
+            self.assertTrue(any(e.name=='data_jr.bin' and e.content_type=='blob' for e in result.entries))
             self.assertIn('data_jr.bin', '\n'.join(result.warnings))
             self.assertEqual((root / 'data_base.bin').read_bytes(), original)
             from kestrel.cli import main

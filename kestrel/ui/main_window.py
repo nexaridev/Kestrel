@@ -30,8 +30,9 @@ from .module_tree import ModuleTree
 from .welcome import Welcome
 from .flow_view import FlowView
 
-MODES = ["Approx. Python", "Bytecode", 'Lua source', 'Lua bytecode', 'Text / Code', "Flow graph", "Hex / Bytes", "Strings / Imports", "Image preview", 'Audio preview', "C# source", "CIL instructions", "Metadata"]
+MODES = ["Approx. Python", "Bytecode", 'Lua source', 'Lua bytecode', 'Text / Code', 'File detection', 'Blob evidence', "Flow graph", "Hex / Bytes", "Strings / Imports", "Image preview", 'Audio preview', "C# source", "CIL instructions", "Metadata"]
 MODE_KEYS = {
+    'File detection':'detection', 'Blob evidence':'blob',
     'Text / Code': 'text', 'Audio preview': 'audio',
     'Lua source':'lua', 'Lua bytecode':'lua-bytecode',
     "Metadata": "metadata",
@@ -55,11 +56,17 @@ COPYRIGHT = "Copyright (c) 2026 Nexaridev - Kestrel"
 
 def available_modes(entry):
     modes = {'Hex / Bytes', 'Strings / Imports'}
+    if entry.payload:
+        modes.add('Blob evidence')
     if entry.container == 'lua':
         if entry.content_type == 'lua-source' or entry.code is not None and entry.code.main:
             modes.add('Lua source')
         if entry.code is not None:
             modes.update({'Lua bytecode', 'Flow graph'})
+    elif entry.content_type == 'native-graph':
+        modes = {'Flow graph'}
+    elif entry.content_type == 'detection':
+        modes.update({'File detection','Text / Code'})
     elif entry.container == 'dotnet-code':
         modes.update({'C# source', 'CIL instructions'})
     elif entry.content_type in ('image', 'svg'):
@@ -342,7 +349,7 @@ class MainWindow(QMainWindow):
         self.editor_stack = QStackedWidget()
         self.editor_stack.addWidget(self.view)
         self.flow_view = FlowView()
-        self.flow_view.block_picked.connect(lambda offset: self.status.setText(f"Selected bytecode block at offset {offset}. Switch to Bytecode for its instructions."))
+        self.flow_view.block_picked.connect(lambda offset: self.status.setText(f"Selected static node/address {offset:#x}. See the graph details for evidence." if self.current and self.current.content_type=='native-graph' else f"Selected bytecode block at offset {offset}. Switch to Bytecode for its instructions."))
         self.editor_stack.addWidget(self.flow_view)
         self.image_label = QLabel("Select a supported image resource.")
         self.image_label.setAlignment(Qt.AlignCenter)
@@ -351,6 +358,7 @@ class MainWindow(QMainWindow):
         self.image_scroll.setWidget(self.image_label)
         self.editor_stack.addWidget(self.image_scroll)
         self.audio_preview = None
+        self.evidence_view = None
         center_layout.addWidget(self.editor_stack, 1)
 
         split = QSplitter(Qt.Horizontal)
@@ -535,6 +543,11 @@ class MainWindow(QMainWindow):
             return
         targets=[]
         for entry in self.entries:
+            if entry.content_type == 'native-graph':
+                for block in entry.code.graph['blocks']:
+                    if query in block['label'] or any(query in text for text in block['explanation']):
+                        targets.append((block['label'],(entry,'Flow graph','Native calls (guessed)')))
+                continue
             if entry.code is None:
                 continue
             if entry.container == 'lua' and not entry.code.main:
@@ -875,7 +888,7 @@ class MainWindow(QMainWindow):
         self._prime_marshal()
         if result.format.startswith('Lua') and not self.current and self.entries:
             self.show_module(self.entries[0])
-        if result.format.startswith(('Bebras', 'Binary signature')) and not self.current and self.entries:
+        if result.format in ('Binary with Lua', 'Length-prefixed zlib archive', 'Binary signature inspection') and not self.current and self.entries:
             preferred = next((e for e in self.entries if e.kind == Kind.ENTRYPOINT), None)
             preferred = preferred or next((e for e in self.entries if e.content_type in ('lua-source', 'text', 'image', 'svg', 'audio')), self.entries[0])
             self.show_module(preferred)
@@ -903,6 +916,9 @@ class MainWindow(QMainWindow):
             ("Warnings", "\n".join(result.warnings) or "None"),
             ("Mode", "Static inspection; input bytes are not modified"),
         ])
+        detection = next((entry for entry in self.entries if entry.content_type == 'detection'), None)
+        if detection and isinstance(self.sender(),QPushButton):
+            self.show_module(detection)
 
     def _pyz_magic(self) -> str:
         for entry in self.entries:
@@ -982,10 +998,10 @@ class MainWindow(QMainWindow):
         self.module_tabs.blockSignals(False)
         self._refresh_tab_labels()
         choices = available_modes(entry)
-        default_mode = 'C# source' if entry.container == 'dotnet-code' else 'Image preview' if entry.content_type in ('image', 'svg') else 'Audio preview' if entry.content_type == 'audio' else 'Text / Code' if entry.content_type == 'text' else 'Metadata' if entry.content_type == 'metadata' else choices[0]
+        default_mode = 'File detection' if entry.content_type == 'detection' else 'Blob evidence' if entry.content_type == 'blob' else 'C# source' if entry.container == 'dotnet-code' else 'Image preview' if entry.content_type in ('image', 'svg') else 'Audio preview' if entry.content_type == 'audio' else 'Text / Code' if entry.content_type == 'text' else 'Metadata' if entry.content_type == 'metadata' else choices[0]
         if entry.container == 'lua':
             default_mode = 'Lua source' if 'Lua source' in choices else 'Lua bytecode' if 'Lua bytecode' in choices else 'Hex / Bytes'
-        preferred_mode = self.tab_modes.get(self._entry_key(entry), default_mode if entry.container == 'dotnet-code' or entry.content_type in ('image', 'svg', 'audio', 'text', 'metadata', 'lua-source') else self.mode.currentText())
+        preferred_mode = self.tab_modes.get(self._entry_key(entry), default_mode if entry.container == 'dotnet-code' or entry.content_type in ('image', 'svg', 'audio', 'text', 'metadata', 'lua-source', 'blob', 'detection') else self.mode.currentText())
         if entry.container == 'lua':
             preferred_mode = self.tab_modes.get(self._entry_key(entry), default_mode)
         self.mode.blockSignals(True)
@@ -999,6 +1015,11 @@ class MainWindow(QMainWindow):
         source_path = self.saved_sources.get(self._entry_key(entry))
         self.meta.set_properties("Module properties", [
             ("Name", entry.name),
+            ('Confidence',entry.confidence),
+            ('Source file',entry.provenance.get('source_file',entry.origin_path) or 'unresolved'),
+            ('Provenance',str(entry.provenance) if entry.provenance else 'unresolved'),
+            ('Magic type',entry.evidence.get('magic_type','not measured')),
+            ('Entropy (bits/byte)',str(entry.evidence.get('entropy_bits_per_byte','not measured'))),
             ("Kind", KIND_LABELS[entry.kind]),
             ("Container", entry.container),
             ("Archive type", repr(entry.typecode)),
@@ -1072,6 +1093,16 @@ class MainWindow(QMainWindow):
         if not self.current:
             return
         self.hex_offset.setVisible(MODE_KEYS[self.mode.currentText()] == "hex")
+        if MODE_KEYS[self.mode.currentText()] in ('blob','detection'):
+            if self.evidence_view is None:
+                from .evidence_view import EvidenceView
+                self.evidence_view = EvidenceView(self)
+                self.editor_stack.addWidget(self.evidence_view)
+            self.editor_stack.setCurrentWidget(self.evidence_view)
+            self.evidence_view.set_entry(self.current, MODE_KEYS[self.mode.currentText()] == 'detection')
+            self._set_mode_note('Measured bytes and explicit detection evidence. High entropy alone does not establish encryption.')
+            self._update_actions()
+            return
         if MODE_KEYS[self.mode.currentText()] == 'audio':
             if self.audio_preview is None:
                 from .audio_preview import AudioPreview
@@ -1182,6 +1213,8 @@ class MainWindow(QMainWindow):
             # Refresh visible diagnostics without starting another render.
             self.meta.set_properties("Module properties", [
                 ("Name", entry.name), ("Kind", KIND_LABELS[entry.kind]),
+                ('Confidence',entry.confidence),('Provenance',str(entry.provenance) if entry.provenance else 'unresolved'),
+                ('Magic type',entry.evidence.get('magic_type','not measured')),
                 ('Lua version' if entry.container == 'lua' else "Detected Python", entry.code.version if entry.container == 'lua' and entry.code is not None else entry.python_version),
                 ("Python magic", entry.pyc_magic.hex() or ("Not stored; using container" if entry.python_version != "Unknown" else "Not available")),
                 ("Status", entry.status.value.title()),

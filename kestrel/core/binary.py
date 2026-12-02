@@ -79,7 +79,13 @@ def inspect_pe(path: str):
                 continue
             total += raw_size
             entries.append(ModuleEntry(f"{index:02d} {name}", Kind.NATIVE, "pe", payload=payload,
-                status=Status.NATIVE, notes=f"Raw section bytes. RVA 0x{rva:x}; file offset 0x{raw_at:x}. No native disassembly."))
+                status=Status.NATIVE, notes=f"Raw section bytes. RVA 0x{rva:x}; file offset 0x{raw_at:x}. See native reference reports for bounded static instruction references; native source is not recovered."))
+            entry = entries[-1]
+            entry.confidence = 'verified'
+            entry.provenance = {'source_file':os.path.abspath(path), 'section':name, 'rva':rva,
+                                'offset':raw_at,'length':len(payload),'offset_basis':'original file bytes'}
+            from .blob_evidence import facts
+            entry.evidence = facts(payload)
         format_name = "Windows PE (native inspection)"
         if directory_count > 14:
             if directory_offset + 15 * 8 > len(header):

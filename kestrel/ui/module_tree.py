@@ -84,11 +84,11 @@ class ModuleTree(QWidget):
             for entry in subset:
                 badge = 'LUA' if entry.container == 'lua' else BADGE[entry.status]
                 name = entry.name
-                if entry.container == 'bebras' or entry.container == 'lua' and entry.origin_path.lower().endswith('.bin'):
+                if entry.container in ('bebras','zlib-vfs') or entry.container == 'lua' and entry.origin_path.lower().endswith('.bin'):
                     name = name.replace('\\', '/').rsplit('/', 1)[-1]
                 item = QTreeWidgetItem([f"{badge}  {name}"])
                 item.setData(0, Qt.UserRole, entry)
-                item.setToolTip(0, entry.name + ('\n' + entry.notes if entry.notes else ''))
+                item.setToolTip(0, entry.name + '\nConfidence: '+entry.confidence + ('\n' + entry.notes if entry.notes else ''))
                 root.addChild(item)
                 if entry is selected_entry:
                     self.tree.setCurrentItem(item)

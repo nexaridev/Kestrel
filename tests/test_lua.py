@@ -138,7 +138,7 @@ class LuaUITests(unittest.TestCase):
             path.write_bytes(base64.b64decode(sample['chunk']))
             result = analyze(str(path))
             root = result.entries[0]
-            self.assertEqual(set(available_modes(root)),{'Lua source','Lua bytecode','Flow graph','Hex / Bytes','Strings / Imports'})
+            self.assertEqual(set(available_modes(root)),{'Lua source','Lua bytecode','Flow graph','Hex / Bytes','Strings / Imports','Blob evidence'})
             self.assertNotIn('Lua source',available_modes(result.entries[1]))
             window = MainWindow()
             window.entries = result.entries

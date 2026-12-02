@@ -107,14 +107,18 @@ def analyze(path: str) -> AnalysisResult:
                 if binary is None:
                     raise
                 res.format, res.entries, res.warnings, res.properties = binary
-                if res.format == 'Windows PE (native inspection)':
-                    companions = companion_archives(path)
+                if res.format in ('Windows PE (native inspection)', '.NET managed PE'):
+                    from .native_refs import entries as native_entries
+                    native, warnings = native_entries(path)
+                    res.entries.extend(native)
+                    res.warnings.extend(warnings)
+                    companions = companion_archives(path) if res.format == 'Windows PE (native inspection)' else None
                     if companions:
                         entries, warnings, properties = companions
                         res.entries.extend(entries)
                         res.warnings.extend(warnings)
                         res.properties.update(properties)
-                        res.format = 'Bebras application (native host + Lua assets)'
+                        res.format = 'Binary with Lua'
                 res.python_version = "Not applicable"
                 res.version_evidence = "PE/CLR headers; no Python version inferred"
                 return res
@@ -231,7 +235,7 @@ class RenderTask(QRunnable):
 
     def _render(self) -> tuple[str, list[str]]:
         e = self.entry
-        if self.mode == 'text' and e.content_type == 'text':
+        if self.mode == 'text' and e.content_type in ('text','detection'):
             return e.source or '', []
         if e.container == 'lua':
             from .lua import disassemble, scopes, value_text

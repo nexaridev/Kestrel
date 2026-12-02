@@ -67,7 +67,7 @@ class Canvas(QGraphicsView):
 
 
 class FlowView(QWidget):
-    block_picked = Signal(int)
+    block_picked = Signal(object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -125,6 +125,8 @@ class FlowView(QWidget):
         if self._entry is entry:
             return
         self._entry = entry
+        self.color_legend.setText('Nodes: purple static call targets · function boundaries guessed · import names from PE table' if entry.content_type=='native-graph' else 'Blocks: red exception · blue condition · green loop · purple call · cyan return · amber data · gray bookkeeping')
+        self.presentation.setItemText(1,'Static targets' if entry.content_type=='native-graph' else 'Bytecode')
         self.selector.blockSignals(True)
         self.selector.clear()
         self._scopes = scopes(entry.code) if entry.code is not None else []
@@ -150,7 +152,8 @@ class FlowView(QWidget):
         if node not in self._blocks:
             return
         self._items[node].setPen(QPen(QColor("#ffffff"),3))
-        self.details.setPlainText("PLAIN ENGLISH (local, best effort)\n" + "\n".join(self._explanations.get(node, [])) + "\n\nBYTECODE\n" + "\n".join(self._lines(self._blocks[node])))
+        native = self._entry is not None and self._entry.content_type=='native-graph'
+        self.details.setPlainText(("NATIVE CALLS (static; function boundaries guessed)\n" if native else "PLAIN ENGLISH (local, best effort)\n") + "\n".join(self._explanations.get(node, [])) + ("\n\nSTATIC TARGETS\n" if native else "\n\nBYTECODE\n") + "\n".join(self._lines(self._blocks[node])))
         self.block_picked.emit(node)
 
     def fit(self):
@@ -206,6 +209,8 @@ class FlowView(QWidget):
             self.note.setText("Scope exceeds the 400-block display limit. Select a smaller function or export through the CLI.")
             return
         self.note.setText(f"{len(graph['blocks'])} blocks · {len(graph['edges'])} edges | Scroll: zoom · drag: pan · select: full instructions | red: exception · blue: branch · green: next · yellow: jump · purple: resume")
+        if self._entry.content_type=='native-graph':
+            self.note.setText(f"{len(graph['blocks'])} nodes · {len(graph['edges'])} call relations | Function boundaries guessed; static targets only; buffer dataflow unresolved. Select nodes or arrows for evidence.")
         positions = layout_blocks(graph)
         self._blocks = {block['id']: block for block in graph['blocks']}
         self._explanations = {b['id']:b['explanation'] for b in graph['blocks']}

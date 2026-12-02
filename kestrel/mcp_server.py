@@ -43,7 +43,9 @@ def create_server(root):
         result = load(path)
         return {"format":result.format,"python":result.python_version,"properties":result.properties,
                 "warnings":result.warnings[:100],"total":len(result.entries),
-                "entries":[{"name":e.name,"container":e.container,"kind":e.kind.value,"size":e.size}
+                "entries":[{"name":e.name,"container":e.container,"kind":e.kind.value,"size":e.size,
+                            'confidence':e.confidence,'provenance':e.provenance,'magic_type':e.evidence.get('magic_type','unknown'),
+                            'entropy_bits_per_byte':e.evidence.get('entropy_bits_per_byte')}
                            for e in result.entries[offset:offset+limit]]}
 
     @server.tool(annotations=annotations)
