@@ -23,6 +23,8 @@ python -m kestrel
 
 `pycdc` is optional. Put `pycdc.exe` in `tools`, add it to `PATH`, or configure `KESTREL_DECOMPILER` to enable the secondary backend. The native engine works without it.
 
+In **Approx. Python**, use the **ENGINE** selector to choose **Kestrel** or **pycdc** explicitly. Each engine keeps its own cached result and source edits; switching back restores them. Late results from a previous engine cannot replace the selected engine's output. The selector is hidden for image/byte/graph views and original packaged source. The desktop defaults to Kestrel; CLI `--engine auto` retains automatic fallback.
+
 Native recovery supports common assignments, imports, arithmetic, calls, classes, methods, defaults, lambda closures, f-strings, branches, loops, chained comparison guards and supported try/except layouts. It requires bytecode matching the running Python interpreter and is currently regression-tested on Python 3.12. Generators, async code, complex comprehensions, with/finally and other unsupported layouts can remain partial. This is not universal Python-version or packager coverage.
 
 ## Edit and build
@@ -34,6 +36,8 @@ Use **Change values…** to edit literal assignments (strings, numbers, booleans
 **File → Advanced build from saved Python…** retains the optional picker for supporting `.py` modules. Builds use the selected module as the entrypoint and dependencies available in the build environment. Additional original bundled assets and resources are not restored automatically. This creates a new PyInstaller executable; it does not patch the opened executable in place or reproduce its original packaging.
 
 ## Controls
+
+**Analyze → Base64 decoder…** decodes standard/URL-safe Base64 and Base64 data URIs into UTF-8 text or a hex preview. It accepts wrapped input and optional missing padding, validates malformed input, and can export the full decoded bytes to a new file. Selected code-view text is prefilled when you open the tool. Decoded content is never executed. Input is limited to 16 MiB and previews to 64 KiB.
 
 - `Ctrl+F` opens search in the current view.
 - `Enter`, **Previous**, and **Next** navigate matches with wrap-around.

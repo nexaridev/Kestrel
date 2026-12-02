@@ -4,9 +4,10 @@ import importlib.util
 import os
 import re
 import sys
+from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QProcess, QSize, Qt, QThreadPool
+from PySide6.QtCore import QEvent, QProcess, QSize, Qt, QThreadPool, QObject, Slot
 from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut, QTextCursor, QTextDocument, QImage, QPixmap
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
                                QLineEdit, QMainWindow, QMessageBox, QPushButton,
@@ -72,6 +73,23 @@ BANNER = (
 )
 
 
+class RenderReceiver(QObject):
+    """GUI-owned slots are disconnected automatically when a window closes."""
+    def __init__(self, window, generation, entry):
+        super().__init__(window)
+        self.generation, self.entry = generation, entry
+
+    @Slot(object, str, str, list)
+    def ok(self, rendered, mode, text, warnings):
+        self.parent()._receive_render(self.generation, self.entry, rendered, mode, text, warnings)
+        self.deleteLater()
+
+    @Slot(object, str, str)
+    def error(self, rendered, mode, message):
+        self.parent()._receive_render_error(self.generation, self.entry, rendered, mode, message)
+        self.deleteLater()
+
+
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
@@ -86,7 +104,10 @@ class MainWindow(QMainWindow):
             self.icon_path = self.icon_path.with_suffix(".svg")
         if self.icon_path.is_file():
             self.setWindowIcon(QIcon(str(self.icon_path)))
-        self.decompiler = RecoveryDecompiler()
+        self.decompiler = RecoveryDecompiler('native')
+        self._recovery_engine = 'native'
+        self._engine_states = {}
+        self._render_generation = 0
         self.pool = QThreadPool.globalInstance()
         self.loaded_result = None
         self.entries: list[ModuleEntry] = []
@@ -170,6 +191,7 @@ class MainWindow(QMainWindow):
         bookmarks.setShortcut(QKeySequence("Ctrl+B"))
         bookmarks.triggered.connect(self._show_bookmarks)
         analyze_menu = self.menus.addMenu("&Analyze")
+        analyze_menu.addAction('Base64 decoder…', self._open_base64_decoder)
         sandbox_action = analyze_menu.addAction("Run in Windows Sandbox...")
         sandbox_action.triggered.connect(self._run_sandbox)
         report_action = analyze_menu.addAction("Open sandbox report...")
@@ -254,6 +276,13 @@ class MainWindow(QMainWindow):
         self.mode = QComboBox()
         self.mode.addItems(MODES)
         self.mode.currentIndexChanged.connect(self._rerender)
+        self.engine_label = QLabel('ENGINE')
+        self.engine_label.setObjectName('subtle')
+        self.engine_selector = QComboBox()
+        self.engine_selector.addItem('Kestrel', 'native')
+        self.engine_selector.addItem('pycdc', 'pycdc')
+        self.engine_selector.setToolTip('Choose the Python recovery engine. Each engine keeps its own output and edits.')
+        self.engine_selector.currentIndexChanged.connect(self._change_engine)
         self.mode_note = QLabel()
         self.mode_note.setObjectName("modeNote")
         self.mode_note.setWordWrap(True)
@@ -278,6 +307,8 @@ class MainWindow(QMainWindow):
         editor_header = QHBoxLayout()
         editor_header.setSpacing(10)
         editor_header.addWidget(self.editor_title, 1)
+        editor_header.addWidget(self.engine_label)
+        editor_header.addWidget(self.engine_selector)
         mode_label = QLabel("VIEW")
         mode_label.setObjectName("subtle")
         editor_header.addWidget(mode_label)
@@ -404,7 +435,10 @@ class MainWindow(QMainWindow):
             "annotations": [dict(container=k[0], name=k[1], **v) for k,v in self.annotations.items()],
             "bookmarks": [row(e, mode=m, scope=s) for e,m,s in self.bookmarks.values()],
             "tabs": [row(self.module_tabs.tabData(i)) for i in range(self.module_tabs.count())],
-            "sources": [dict(container=k[0], name=k[1], text=v) for k,v in self.source_buffers.items()],
+            "sources": [dict(container=k[0], name=k[1], text=v, engine=engine)
+                for engine, buffers in {**{e:s['buffers'] for e,s in self._engine_states.items()}, self._recovery_engine:self.source_buffers}.items()
+                for k,v in buffers.items()],
+            "recovery_engine": self._recovery_engine,
         }
         if Path(path).resolve() == Path(self.loaded_result.path).resolve():
             QMessageBox.warning(self, "Choose another file", "Save the analysis project to a new path.")
@@ -431,6 +465,9 @@ class MainWindow(QMainWindow):
     def _restore_project(self, document):
         entries={self._entry_key(e):e for e in self.entries}
         state=document['state']
+        selected_engine = state.get('recovery_engine', 'native')
+        if selected_engine in ('native', 'pycdc'):
+            self.engine_selector.setCurrentIndex(self.engine_selector.findData(selected_engine))
         for item in state.get('annotations',[]):
             key=(item.get('container'),item.get('name'))
             if key in entries:
@@ -438,8 +475,14 @@ class MainWindow(QMainWindow):
         for item in state.get('sources',[]):
             key=(item.get('container'),item.get('name'))
             if key in entries and isinstance(item.get('text'),str):
-                self.source_buffers[key]=item['text']
-                self.unsaved_sources.add(key)
+                engine = item.get('engine', self._recovery_engine)
+                if engine == self._recovery_engine:
+                    self.source_buffers[key]=item['text']
+                    self.unsaved_sources.add(key)
+                elif engine in ('native', 'pycdc'):
+                    saved = self._engine_states.setdefault(engine, self._empty_engine_state())
+                    saved['buffers'][key] = item['text']
+                    saved['unsaved'].add(key)
         for item in state.get('bookmarks',[]):
             key=(item.get('container'),item.get('name'))
             mode=item.get('mode','Approx. Python')
@@ -582,7 +625,7 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "About Kestrel", (
             f"Kestrel {__version__}\nStatic analysis and recovery workbench\n\n"
             f"Python {sys.version.split()[0]}\n"
-            f"Python recovery: Kestrel native engine\nOptional pycdc: {self.decompiler.path or 'Not installed'}\n"
+            f"Python recovery: {self.engine_selector.currentText()}\nOptional pycdc: {self.decompiler.path or 'Not installed'}\n"
             f"Managed decompiler: {backend() or 'Unavailable'}\n\n{COPYRIGHT}"
         ))
 
@@ -716,7 +759,7 @@ class MainWindow(QMainWindow):
         if self.worker and self.worker.isRunning():
             self.status.setText("Please wait for the current package analysis to finish.")
             return
-        if self.unsaved_sources:
+        if self.unsaved_sources or any(s['unsaved'] for s in self._engine_states.values()):
             answer = QMessageBox.question(
                 self, "Unsaved Python edits",
                 "Opening another executable will discard unsaved recovered-source edits. Continue?",
@@ -736,6 +779,8 @@ class MainWindow(QMainWindow):
         self.bookmarks.clear()
         self.annotations.clear()
         self.loaded_result = None
+        self._render_generation += 1
+        self._engine_states.clear()
         self.cache.clear()
         self.source_buffers.clear()
         self.saved_sources.clear()
@@ -923,12 +968,59 @@ class MainWindow(QMainWindow):
         ])
         self._rerender()
 
+    @staticmethod
+    def _empty_engine_state():
+        return dict(cache={}, buffers={}, saved={}, unsaved=set(), editable=set(), statuses={})
+
+    def _change_engine(self):
+        engine = self.engine_selector.currentData()
+        if engine == self._recovery_engine:
+            return
+        self._engine_states[self._recovery_engine] = dict(
+            cache={k:v for k,v in self.cache.items() if k[2] == 'approx'},
+            buffers=self.source_buffers, saved=self.saved_sources, unsaved=self.unsaved_sources,
+            editable=self.editable_entries,
+            statuses={self._entry_key(e):(e.status, e.notes, e.diagnostics) for e in self.entries})
+        state = self._engine_states.pop(engine, self._empty_engine_state())
+        self.cache = {k:v for k,v in self.cache.items() if k[2] != 'approx'}
+        self.cache.update(state['cache'])
+        self.source_buffers, self.saved_sources = state['buffers'], state['saved']
+        self.unsaved_sources, self.editable_entries = state['unsaved'], state['editable']
+        for entry in self.entries:
+            stored = state['statuses'].get(self._entry_key(entry))
+            if stored:
+                entry.status, entry.notes, entry.diagnostics = stored
+            elif entry.kind not in (Kind.NATIVE, Kind.RESOURCE):
+                entry.status, entry.notes, entry.diagnostics = Status.PENDING, '', ''
+        self._recovery_engine = engine
+        self._render_generation += 1
+        self.decompiler = RecoveryDecompiler(engine)
+        self._sync_decompiler_note()
+        self.tree.rebuild()
+        self._refresh_tab_labels()
+        self._update_actions()
+        self._rerender()
+
+    def _receive_render(self, generation, original, rendered, mode, text, warnings):
+        if generation != self._render_generation:
+            return
+        if mode == 'approx':
+            original.diagnostics = rendered.diagnostics
+        self._rendered(original, mode, text, warnings)
+
+    def _receive_render_error(self, generation, original, _rendered, mode, message):
+        if generation == self._render_generation:
+            self._render_err(original, mode, message)
+
     def _set_mode_note(self, text: str) -> None:
         self.mode_note.setText(text)
         self.mode_note.setToolTip(text)
         self.mode_note.setVisible(bool(text))
 
     def _rerender(self) -> None:
+        use_engine = bool(self.current and self.current.source is None and MODE_KEYS[self.mode.currentText()] == 'approx')
+        self.engine_label.setVisible(use_engine)
+        self.engine_selector.setVisible(use_engine)
         if not self.current:
             return
         self.hex_offset.setVisible(MODE_KEYS[self.mode.currentText()] == "hex")
@@ -991,9 +1083,11 @@ class MainWindow(QMainWindow):
         self.view.setPlainText("Rendering...")
         self._loading_editor = False
         self._set_mode_note("")
-        task = RenderTask(self.current, key[2], self.decompiler)
-        task.signals.ok.connect(self._rendered)
-        task.signals.err.connect(self._render_err)
+        original, generation = self.current, self._render_generation
+        task = RenderTask(replace(original), key[2], self.decompiler)
+        receiver = RenderReceiver(self, generation, original)
+        task.signals.ok.connect(receiver.ok)
+        task.signals.err.connect(receiver.error)
         self.pool.start(task)
 
     def _rendered(self, entry: ModuleEntry, mode: str, text: str, warnings: list[str]) -> None:
@@ -1041,6 +1135,17 @@ class MainWindow(QMainWindow):
         if entry is self.current and mode == MODE_KEYS[self.mode.currentText()]:
             self._set_editor_text(f"# Render error ({mode}): {message}", editable=False)
             self._set_mode_note(message)
+
+    def _open_base64_decoder(self):
+        from .base64_decoder import Base64Decoder
+        if not hasattr(self, '_base64_decoder'):
+            self._base64_decoder = Base64Decoder(self)
+        selected = self.view.textCursor().selectedText().replace('\u2029', '\n')
+        if selected:
+            self._base64_decoder.input.setPlainText(selected)
+        self._base64_decoder.show()
+        self._base64_decoder.raise_()
+        self._base64_decoder.activateWindow()
 
     def _open_byte_scratchpad(self) -> None:
         from .byte_scratchpad import ByteScratchpad
@@ -1333,7 +1438,7 @@ class MainWindow(QMainWindow):
     def _sync_decompiler_note(self) -> None:
         if self.decompiler.available:
             self.banner.setText(BANNER)
-            self.banner.setToolTip(f"Kestrel native recovery; optional pycdc: {self.decompiler.path or 'not installed'}")
+            self.banner.setToolTip(f"Selected engine: {self.engine_selector.currentText()}; pycdc: {self.decompiler.path or 'not installed'}")
         else:
             self.banner.setText(
                 BANNER + " Approximate output requires pycdc; install it in ./tools or add it to PATH."
