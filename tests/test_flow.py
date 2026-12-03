@@ -10,6 +10,17 @@ from kestrel.core.flow import control_flow, scopes
 
 
 class FlowTests(unittest.TestCase):
+    def test_display_segments_preserve_all_instructions_and_real_branch_targets(self):
+        code=compile('\n'.join(f'value_{n}={n}' for n in range(80))+'\nif flag:\n work()\n','demo','exec')
+        raw=control_flow(code)
+        shown=control_flow(code,max_block_instructions=24)
+        self.assertGreater(len(shown['blocks']),len(raw['blocks']))
+        self.assertEqual([i for b in raw['blocks'] for i in b['instructions']], [i for b in shown['blocks'] for i in b['instructions']])
+        self.assertEqual([e['target'] for e in raw['edges'] if e['kind']=='branch'],[e['target'] for e in shown['edges'] if e['kind']=='branch'])
+        for edge in shown['edges']:
+            if edge['source'] not in {b['id'] for b in raw['blocks']}:
+                self.assertIn(edge['kind'],('fallthrough','branch'))
+
     def test_branch_targets_are_blocks(self):
         code = compile("def f(x):\n    if x:\n        return 1\n    return 2\n", "demo", "exec")
         graph = control_flow(scopes(code)[1][1])

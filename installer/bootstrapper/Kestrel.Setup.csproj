@@ -11,7 +11,7 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <AssemblyName>KestrelSetup</AssemblyName>
-    <Version>0.2.1</Version>
+    <Version>0.2.2</Version>
     <ApplicationIcon>../../kestrel/ui/assets/kestrel.ico</ApplicationIcon>
     <DebugType>embedded</DebugType>
   </PropertyGroup>

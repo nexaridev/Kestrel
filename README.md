@@ -17,7 +17,7 @@ kestrel-cli detect .\application.exe
 kestrel-cli gui .\application.exe
 ```
 
-The borderless installer has a custom draggable header, minimize/close controls and an animated gradient. Installation requires reading and accepting Apache License 2.0; the agreement starts unchecked. Unattended installation requires `KestrelSetup.exe --install --accept-license --report FILE.json`. `--license --report LICENSE.txt` exports the terms. The installer stores the accepted license digest and version locally; uninstall does not require acceptance.
+The borderless installer has a custom draggable header, minimize/close controls and a static gradient. Installation requires reading and accepting Apache License 2.0; the agreement starts unchecked. Unattended installation requires `KestrelSetup.exe --install --accept-license --report FILE.json`. `--license --report LICENSE.txt` exports the terms. The installer stores the accepted license digest and version locally; uninstall does not require acceptance. `--uninstall --quiet --report FILE.json` removes the registered installation without a dialog, preserving modified and unknown files.
 
 The desktop shortcut uses Kestrel's own icon. GUI, CLI and MCP executables share the packaged runtime. Verified releases are stored in `packages\VERSION-HASH`; the stable `.cmd` launchers live at the installation root. Previous package directories are retained for repair. Windows **Installed apps → Kestrel Recovery Workbench → Uninstall** removes managed files and integration while preserving modified and unknown files. The setup executable is unsigned. Python with PyInstaller is required separately only when rebuilding edited Python into a new EXE; choose it explicitly with `build --python PATH` if necessary. ILSpy and Java remain optional prerequisites for their respective backends.
 
@@ -26,6 +26,11 @@ The desktop shortcut uses Kestrel's own icon. GUI, CLI and MCP executables share
 Recovered code is approximate. Decompilation can lose names or control flow and may fail on newer Python versions. Compare it with the Bytecode view before relying on it.
 If pycdc marks output as incomplete, reports unsupported bytecode, or emits invalid Python syntax, Kestrel labels the module **Partial** and disables saving/building that reconstruction. The displayed source is still useful as a clue, but missing branches (including apparent `return None` paths) cannot be safely inferred from that output.
 Python recovery now starts with Kestrel's built-in bytecode-to-AST engine. It emits Python source, recompiles that source without executing it, and checks scope signatures, instructions, closures and exception tables against the original. Optional pycdc is a secondary backend when it recovers more verified scopes. Unsupported regions remain explicitly partial and read-only.
+
+The native engine also handles constant-list extension, ordinary `with` statements and large `for` loops whose branch targets use `EXTENDED_ARG`. Reversed tuple assignments are repaired only after bytecode comparison succeeds. Complex comprehensions, generators and some expression/exception shapes remain unsupported. A module can contain many verified functions while still being marked Partial overall.
+
+Flow graphs show one scope at a time; the searchable selector includes nested functions and methods. **Split long blocks** divides long Python blocks at source-line boundaries into readable display segments while retaining their original instructions and branch targets. Green continuation edges do not imply new branches. Turn it off for the original basic-block graph, or use `graph INPUT --module NAME --max-block-instructions 24` in the CLI. Long property values have a compact preview; double-click one for its full, selectable text. Container warnings are separate from per-module recovery diagnostics.
+
 
 ## Run from source
 
@@ -244,7 +249,7 @@ The guest script observes file-change events, process creation and available blo
 
 Windows Sandbox requires a supported Windows edition, hardware virtualization and the Windows optional feature already enabled. The per-user C# installer does not enable OS features or request elevation. Windows Home requires a separate VM backend that is not integrated. No protection against every VM escape is claimed. The older Inno Setup source is retained as a legacy reference and is not the current installer.
 
-The sandbox configuration and report parser have local tests; actual guest execution remains unverified. Build the shared GUI/CLI/MCP distribution and C# bootstrapper with `installer/build.ps1 -Version v0.2.1` after installing the agent/build extras, PyInstaller and .NET 10 SDK. The outputs are `dist/release/KestrelSetup.exe`, `Kestrel-windows-x64.zip` and `SHA256SUMS.txt`. `installer/package_release.py` creates the per-file manifest consumed by setup. The bootstrapper's `--self-test --report FILE.json` tests inert fixtures without changing user PATH or shortcuts. Tag builds are configured in `.github/workflows/release.yml`.
+The sandbox configuration and report parser have local tests; actual guest execution remains unverified. Build the shared GUI/CLI/MCP distribution and C# bootstrapper with `installer/build.ps1 -Version v0.2.2` after installing the agent/build extras, PyInstaller and .NET 10 SDK. The outputs are `dist/release/KestrelSetup.exe`, `Kestrel-windows-x64.zip` and `SHA256SUMS.txt`. `installer/package_release.py` creates the per-file manifest consumed by setup. The bootstrapper's `--self-test --report FILE.json` tests inert fixtures without changing user PATH or shortcuts. Tag builds are configured in `.github/workflows/release.yml`.
 
 ## Reverse-engineering roadmap
 

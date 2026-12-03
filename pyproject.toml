@@ -1,6 +1,6 @@
 [project]
 name = "kestrel"
-version = "0.2.1"
+version = "0.2.2"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE", "kestrel/licenses/*"]
 description = "Desktop workbench for static binary inspection and best-effort code recovery"

@@ -178,7 +178,10 @@ class Scope:
     def at(self, offset):
         if offset not in self.offsets:
             raise Unsupported(f'Invalid branch target {offset}.')
-        return self.offsets[offset]
+        index = self.offsets[offset]
+        while index < len(self.ops) and self.ops[index].opname == 'EXTENDED_ARG':
+            index += 1
+        return index
 
     def store(self, body, destination, value):
         if isinstance(value, Slot):
@@ -419,6 +422,18 @@ class Scope:
                     pairs = [expr(v) for v in take(item.arg * 2)]
                     keys, values = pairs[::2], pairs[1::2]
                 stack.append(ast.Dict(keys=keys, values=values))
+            elif op in ('LIST_EXTEND', 'SET_UPDATE'):
+                value = expr(pop())
+                collection = stack[-item.arg] if len(stack) >= item.arg else None
+                expected = ast.List if op == 'LIST_EXTEND' else ast.Set
+                if not isinstance(collection, expected):
+                    raise Unsupported('Collection update target is not a literal under construction.')
+                if isinstance(value, ast.Constant) and isinstance(value.value, (tuple, frozenset)):
+                    collection.elts.extend(ast.Constant(v) for v in value.value)
+                elif isinstance(value, (ast.List, ast.Tuple, ast.Set)):
+                    collection.elts.extend(value.elts)
+                else:
+                    collection.elts.append(ast.Starred(value=value, ctx=ast.Load()))
             elif op == 'UNPACK_SEQUENCE':
                 group = Unpack(pop(), item.arg, [None] * item.arg)
                 stack.extend(Slot(group, n) for n in reversed(range(item.arg)))
@@ -511,6 +526,41 @@ class Scope:
                 return body, stack
             elif op == 'GET_ITER':
                 stack.append(Iterator(expr(pop())))
+            elif op == 'BEFORE_WITH':
+                context = expr(pop())
+                binding = self.ops[i + 1]
+                optional = None
+                if binding.opname in STORES:
+                    optional = ast.Name(id=binding.argval, ctx=ast.Store())
+                elif binding.opname != 'POP_TOP':
+                    raise Unsupported('Unsupported context-manager binding.')
+                protected_with = next((e for e in self.exception_entries if e.start == binding.offset and e.depth == 1), None)
+                if protected_with is None:
+                    raise Unsupported('Context manager has no supported exception boundary.')
+                finish = self.at(protected_with.end)
+                handler = self.at(protected_with.target)
+                cleanup = self.ops[finish:finish + 5]
+                if ([op.opname for op in cleanup] != ['LOAD_CONST', 'LOAD_CONST', 'LOAD_CONST', 'CALL', 'POP_TOP']
+                        or any(op.argval is not None for op in cleanup[:3]) or cleanup[3].arg != 2
+                        or handler + 1 >= len(self.ops) or self.ops[handler + 1].opname != 'WITH_EXCEPT_START'):
+                    raise Unsupported('Unsupported context-manager cleanup shape.')
+                statements, outgoing = self.region(i + 2, finish, ignored_exceptions=ignored_exceptions | {protected_with.start})
+                if outgoing:
+                    raise Unsupported('Context-manager body leaves unresolved values.')
+                body.append(ast.With(items=[ast.withitem(context_expr=context, optional_vars=optional)], body=statements or [ast.Pass()]))
+                after = finish + 5
+                if self.ops[after].opname == 'JUMP_FORWARD':
+                    i = self.at(self.ops[after].argval)
+                elif self.ops[after].opname in ('RETURN_CONST', 'RETURN_VALUE'):
+                    if self.ops[after].opname != 'RETURN_CONST':
+                        raise Unsupported('Unsupported return from context manager.')
+                    if self.kind == 'function':
+                        body.append(ast.Return(value=ast.Constant(self.ops[after].argval)))
+                    return body, stack
+                else:
+                    raise Unsupported('Unsupported continuation after context manager.')
+                expression_start = i
+                continue
             elif op == 'FOR_ITER':
                 iterator = pop()
                 if not isinstance(iterator, Iterator):
@@ -712,6 +762,11 @@ def recover(code):
         raise ValueError('Native recovery requires a compatible module code object.')
     engine = Engine()
     tree = ast.fix_missing_locations(ast.Module(body=engine.scope(code, 'module'), type_ignores=[]))
+    # These repairs keep a change only when recompilation matches the original
+    # scope, including compiler-optimized tuple assignment order.
+    from .decompiler import _repair_reversed_tuple_assignments, _repair_verified_scope_shapes
+    _repair_reversed_tuple_assignments(tree, code)
+    _repair_verified_scope_shapes(tree, code)
     source = ast.unparse(tree)
     # Check the emitted text, not just the intermediate AST. No target code runs.
     from .decompiler import _code_objects, _normalized_instructions, _normalized_exception_entries

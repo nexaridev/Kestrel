@@ -2,6 +2,7 @@
 import dis
 import ast
 import re
+import types
 
 
 def _callable_label(value):
@@ -42,6 +43,9 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
         elif op == "LOAD_CLOSURE":
             stack.append(f"shared storage for variable {arg!r}")
         elif op == "LOAD_CONST":
+            if isinstance(arg, types.CodeType):
+                stack.append(f"code for function {arg.co_name!r}")
+                continue
             label = {int:"integer", float:"number", str:"text", bool:"boolean", type(None):"None", tuple:"tuple"}.get(type(arg), "constant")
             stack.append("None" if arg is None else f"{label} {shorten(arg)}")
         elif op in {"LOAD_FAST", "LOAD_FAST_CHECK", "LOAD_NAME", "LOAD_GLOBAL", "LOAD_DEREF", "LOAD_CLASSDEREF"}:
@@ -148,6 +152,26 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
             depth = item.arg or 1
             collection = stack[-depth] if len(stack) >= depth else "the loop's result list"
             lines.append(f"Appends {value} to {collection}.")
+        elif op in {"LIST_EXTEND", "SET_UPDATE"}:
+            value = pop()
+            depth = item.arg or 1
+            collection = stack[-depth] if len(stack) >= depth else 'the collection being built'
+            kind = 'list' if op == 'LIST_EXTEND' else 'set'
+            combined = f"{kind} containing the items from {value}"
+            if len(stack) >= depth:
+                stack[-depth] = combined[:180]
+            lines.append(f"Adds the items from {value} to {collection}.")
+        elif op in {"BUILD_MAP", "BUILD_CONST_KEY_MAP"}:
+            count = item.arg or 0
+            if op == 'BUILD_CONST_KEY_MAP':
+                keys = pop()
+                values = [pop() for _ in range(count)][::-1]
+                value = f"dictionary with keys {keys} and values " + ', '.join(values)
+            else:
+                pairs = [pop() for _ in range(count * 2)][::-1]
+                value = 'dictionary containing ' + (', '.join(f'{pairs[n]}: {pairs[n+1]}' for n in range(0,len(pairs),2)) or 'no entries')
+            stack.append(value[:300])
+            lines.append(f"Builds a dictionary with {count} entries.")
         elif op == "RETURN_CONST":
             lines.append(f"Returns {shorten(arg)}.")
         elif op == "RETURN_VALUE":
@@ -231,9 +255,13 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
                 lines.append(f"Raises {pop()}.")
             stack.clear()
         elif op == "MAKE_FUNCTION":
-            lines.append("Creates a function object; defaults and closure details are in the bytecode.")
-            stack.clear()
-            stack.append("the new function object")
+            code = pop()
+            for flag in (8, 4, 2, 1):
+                if (item.arg or 0) & flag:
+                    pop()
+            name = code.removeprefix('code for function ') if code.startswith('code for function ') else 'an unnamed function'
+            lines.append(f"Creates function {name}; its body has a separate flow graph in the function selector.")
+            stack.append(f"function {name}")
         else:
             lines.append(f"Performs {op}; its exact effect is not inferred here.")
             stack.clear()

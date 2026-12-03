@@ -5,6 +5,12 @@ from kestrel.core.flow import control_flow
 
 
 class ExplanationTests(unittest.TestCase):
+    def test_constant_maps_lists_and_named_functions_are_explained(self):
+        lines=self.explain("settings={'a':1,'b':2}\ntools=['pen','text','line']\ndef capture():\n pass\n")
+        self.assertFalse(any('Performs BUILD_CONST_KEY_MAP' in s or 'Performs LIST_EXTEND' in s for s in lines))
+        self.assertTrue(any("Creates function 'capture'" in s for s in lines))
+        self.assertTrue(any("Sets variable 'tools' to list containing" in s for s in lines))
+
     def explain(self, source):
         return explain_block(list(dis.get_instructions(compile(source, "sample", "exec", dont_inherit=True))))
 

@@ -22,7 +22,7 @@ public sealed class InstallerEngine
     private readonly bool integrate;
     private static readonly JsonSerializerOptions JsonOptions=new() { PropertyNameCaseInsensitive=true, WriteIndented=true };
     private static readonly HttpClient Http=new(new HttpClientHandler { AllowAutoRedirect=true }) { Timeout=TimeSpan.FromMinutes(10) };
-    static InstallerEngine() { Http.DefaultRequestHeaders.UserAgent.ParseAdd("KestrelSetup/0.2.1"); }
+    static InstallerEngine() { Http.DefaultRequestHeaders.UserAgent.ParseAdd("KestrelSetup/0.2.2"); }
 
     public InstallerEngine(string? root=null, bool integrate=true)
     {

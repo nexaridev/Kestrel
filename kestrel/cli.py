@@ -67,6 +67,7 @@ def main(argv=None):
             sub.add_argument('--engine', choices=['auto', 'native', 'pycdc', 'unluac'], default='auto')
         if command == 'graph':
             sub.add_argument("--scope", default="<module>", help="Scope path (listed in graph output)")
+            sub.add_argument('--max-block-instructions', type=int, help='Split long Python blocks into readable display segments (8–200); added edges are fallthrough')
     check = commands.add_parser("check-source", help="Compile source to bytecode for syntax validation only; never execute it")
     check.add_argument("path")
     from . import cli_workbench
@@ -218,7 +219,7 @@ def main(argv=None):
                 if args.scope not in available:
                     raise ValueError("Unknown scope. Available scopes: " + ", ".join(available))
                 output = {"ok": True, "module": args.module, "scope": args.scope,
-                          "scopes": list(available), **control_flow(available[args.scope])}
+                          "scopes": list(available), **control_flow(available[args.scope], max_block_instructions=args.max_block_instructions)}
         print(json.dumps(output, ensure_ascii=True))
         return 0
     except (OSError, ValueError, TypeError, KeyError, IndexError, ImportError, SyntaxError, EOFError, subprocess.TimeoutExpired) as exc:

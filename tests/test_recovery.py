@@ -13,6 +13,20 @@ from kestrel.core.recovery import recover
 
 
 class NativeRecoveryTests(unittest.TestCase):
+    def test_constant_list_extension_keeps_neighboring_functions(self):
+        self.assert_recovers("TOOLS=['pen','text','line','arrow']\ndef run(x):\n return x+1\n")
+
+    def test_context_manager_with_and_without_binding(self):
+        self.assert_recovers("def save(path,data):\n with open(path,'wb') as stream:\n  stream.write(data)\n return 1\n")
+        self.assert_recovers("def lock():\n with manager():\n  work()\n")
+
+    def test_large_for_loop_with_extended_argument_target(self):
+        body='\n'.join(f'  output({n})' for n in range(180))
+        self.assert_recovers('def many(items):\n for item in items:\n'+body+'\n')
+
+    def test_optimized_tuple_subscripts_recover_evaluation_order(self):
+        self.assert_recovers('def pair(items,i):\n a,b=items[i],items[i+1]\n return a+b\n')
+
     def assert_recovers(self, source):
         original = compile(source, 'fixture.py', 'exec', dont_inherit=True)
         result = recover(original)

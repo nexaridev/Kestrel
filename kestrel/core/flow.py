@@ -22,7 +22,7 @@ def scopes(code: types.CodeType):
     return result
 
 
-def control_flow(code: types.CodeType) -> dict:
+def control_flow(code: types.CodeType, *, max_block_instructions: int | None = None) -> dict:
     from .native_refs import NativeGraph
     if isinstance(code, NativeGraph):
         return code.graph
@@ -45,6 +45,19 @@ def control_flow(code: types.CodeType) -> dict:
                 leaders.add(instructions[index + 1].offset)
     for entry in exception_entries:
         leaders.update(value for value in (entry.start, entry.end, entry.target) if value in offsets)
+    # Optional presentation segmentation: retain every real branch boundary and
+    # connect added straight-line segments with ordinary fallthrough edges.
+    if max_block_instructions is not None:
+        if not 8 <= max_block_instructions <= 200:
+            raise ValueError('Display segment size must be between 8 and 200 instructions.')
+        count = 0
+        for instruction in instructions:
+            if instruction.offset in leaders:
+                count = 0
+            elif count >= max_block_instructions and instruction.starts_line is not None:
+                leaders.add(instruction.offset)
+                count = 0
+            count += 1
     blocks = []
     for instruction in instructions:
         if instruction.offset in leaders:

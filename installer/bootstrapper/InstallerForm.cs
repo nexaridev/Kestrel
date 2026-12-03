@@ -7,14 +7,14 @@ namespace Kestrel.Setup;
 public sealed class InstallerForm : Form
 {
     private readonly InstallerEngine engine=new();
-    private readonly CheckBox desktop=new() { Text="Desktop shortcut", Checked=true, AutoSize=true,BackColor=Color.Transparent };
-    private readonly CheckBox path=new() { Text="Add CLI to PATH", Checked=true, AutoSize=true,BackColor=Color.Transparent };
-    private readonly CheckBox agreement=new() { Text="I agree to Apache License 2.0",Checked=false,AutoSize=true,BackColor=Color.Transparent,Name="licenseAgreement" };
+    private readonly InstallerCheckBox desktop=new() { Text="Desktop shortcut", Checked=true, AutoSize=true,BackColor=Color.FromArgb(11,16,24) };
+    private readonly InstallerCheckBox path=new() { Text="Add CLI to PATH", Checked=true, AutoSize=true,BackColor=Color.FromArgb(11,16,24) };
+    private readonly InstallerCheckBox agreement=new() { Text="I agree to Apache License 2.0",Checked=false,AutoSize=true,BackColor=Color.FromArgb(11,16,24),Name="licenseAgreement" };
     private bool licenseReviewed;
     private readonly InstallerButton install=new() { Text="Install", Width=150, Height=42,Accent=true };
     private readonly InstallerButton open=new() { Text="Open Kestrel", Width=150, Height=42, Visible=false,Accent=true };
     private readonly InstallerButton cancel=new() { Text="Cancel", Width=110, Height=42,Visible=false };
-    private readonly Label status=new() { Text="Ready", AutoSize=false,AutoEllipsis=true,Height=44,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,BackColor=Color.Transparent };
+    private readonly Label status=new() { Text="Ready", AutoSize=false,AutoEllipsis=true,Height=44,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,BackColor=Color.FromArgb(11,16,24) };
     private readonly InstallerProgress progress=new() { Height=5, Dock=DockStyle.Top };
     private readonly InstallerCanvas canvas=new() { Dock=DockStyle.Fill,Padding=new Padding(1) };
     private readonly System.Windows.Forms.Timer animation=new() { Interval=33 };
@@ -38,22 +38,22 @@ public sealed class InstallerForm : Form
         using var iconStream=typeof(InstallerForm).Assembly.GetManifestResourceStream("Kestrel.ico");
         if(iconStream!=null) { using var source=new Icon(iconStream);Icon=(Icon)source.Clone(); }
         Controls.Add(canvas);
-        var main=new TableLayoutPanel { Dock=DockStyle.Fill,BackColor=Color.Transparent,Padding=new Padding(38,22,38,24), ColumnCount=1, RowCount=8 };
+        var main=new TableLayoutPanel { Dock=DockStyle.Fill,BackColor=Color.FromArgb(11,16,24),Padding=new Padding(38,22,38,24), ColumnCount=1, RowCount=8 };
         main.RowStyles.Add(new RowStyle(SizeType.Absolute,76));main.RowStyles.Add(new RowStyle(SizeType.Absolute,36));
         main.RowStyles.Add(new RowStyle(SizeType.Absolute,76));main.RowStyles.Add(new RowStyle(SizeType.Absolute,76));
         main.RowStyles.Add(new RowStyle(SizeType.Percent,100));main.RowStyles.Add(new RowStyle(SizeType.Absolute,44));
         main.RowStyles.Add(new RowStyle(SizeType.Absolute,12));main.RowStyles.Add(new RowStyle(SizeType.Absolute,56));
-        var brand=new FlowLayoutPanel { Dock=DockStyle.Fill, WrapContents=false,BackColor=Color.Transparent };
-        brand.Controls.Add(new PictureBox { Image=Icon?.ToBitmap(),BackColor=Color.Transparent, SizeMode=PictureBoxSizeMode.Zoom, Size=new Size(52,52), Margin=new Padding(0,3,16,0) });
-        brand.Controls.Add(new Label { Text="KESTREL", Font=new Font("Segoe UI",28,FontStyle.Bold), ForeColor=Color.FromArgb(173,234,227),AutoSize=true,BackColor=Color.Transparent,Margin=new Padding(0,2,0,0) });
+        var brand=new FlowLayoutPanel { Dock=DockStyle.Fill, WrapContents=false,BackColor=Color.FromArgb(11,16,24) };
+        brand.Controls.Add(new PictureBox { Image=Icon?.ToBitmap(),BackColor=Color.FromArgb(11,16,24), SizeMode=PictureBoxSizeMode.Zoom, Size=new Size(52,52), Margin=new Padding(0,3,16,0) });
+        brand.Controls.Add(new Label { Text="KESTREL", Font=new Font("Segoe UI",28,FontStyle.Bold), ForeColor=Color.FromArgb(173,234,227),AutoSize=true,BackColor=Color.FromArgb(11,16,24),Margin=new Padding(0,2,0,0) });
         main.Controls.Add(brand);
-        main.Controls.Add(new Label { Text=uninstall?"Uninstall":"Recovery workbench",Dock=DockStyle.Fill,BackColor=Color.Transparent,ForeColor=Color.FromArgb(142,166,184),Font=new Font("Segoe UI",11) });
+        main.Controls.Add(new Label { Text=uninstall?"Uninstall":"Recovery workbench",Dock=DockStyle.Fill,BackColor=Color.FromArgb(11,16,24),ForeColor=Color.FromArgb(142,166,184),Font=new Font("Segoe UI",11) });
         var location=new Panel { Dock=DockStyle.Fill, BackColor=Color.FromArgb(22,30,42), Padding=new Padding(14,9,14,9) };
         location.Controls.Add(new TextBox { Text=InstallerEngine.DefaultRoot,ReadOnly=true,BorderStyle=BorderStyle.None,BackColor=location.BackColor,ForeColor=Color.FromArgb(214,229,238),Dock=DockStyle.Bottom });
         location.Controls.Add(new Label { Text="Location",AutoSize=true,ForeColor=Color.FromArgb(132,153,172),Dock=DockStyle.Top });main.Controls.Add(location);
-        var options=new FlowLayoutPanel { Dock=DockStyle.Fill,BackColor=Color.Transparent, FlowDirection=FlowDirection.TopDown, Padding=new Padding(0,9,0,0) };
-        options.Controls.Add(desktop);options.Controls.Add(path);main.Controls.Add(options);
-        var licensePanel=new FlowLayoutPanel { Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,BackColor=Color.Transparent,Padding=new Padding(0,8,0,0) };
+        var options=new FlowLayoutPanel { Dock=DockStyle.Fill,BackColor=Color.FromArgb(11,16,24), FlowDirection=FlowDirection.TopDown, Padding=new Padding(0,9,0,0) };
+        options.Controls.Add(desktop);options.Controls.Add(path);options.Visible=!uninstall;main.Controls.Add(options);
+        var licensePanel=new FlowLayoutPanel { Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,BackColor=Color.FromArgb(11,16,24),Padding=new Padding(0,8,0,0) };
         var readLicense=new LinkLabel { Text="Read license and credits",AutoSize=true,LinkColor=Color.FromArgb(139,201,213),ActiveLinkColor=Color.FromArgb(183,238,238),VisitedLinkColor=Color.FromArgb(139,201,213),Margin=new Padding(0,0,0,10) };
         readLicense.LinkClicked+=(_,_)=>ReviewLicense();
         agreement.CheckedChanged+=(_,_)=>{ if(agreement.Checked&&!licenseReviewed)ReviewLicense();UpdateAgreement(); };
@@ -62,7 +62,7 @@ public sealed class InstallerForm : Form
         if(uninstall)licensePanel.Visible=false;
         main.Controls.Add(licensePanel);
         main.Controls.Add(status);main.Controls.Add(progress);
-        var buttons=new FlowLayoutPanel { Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,WrapContents=false,BackColor=Color.Transparent };
+        var buttons=new FlowLayoutPanel { Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,WrapContents=false,BackColor=Color.FromArgb(11,16,24) };
         buttons.Controls.Add(install);buttons.Controls.Add(open);buttons.Controls.Add(cancel);main.Controls.Add(buttons);
         canvas.Controls.Add(main);canvas.Controls.Add(CreateTitlebar());
         foreach(Button button in new Button[]{install,open,cancel})
@@ -75,7 +75,7 @@ public sealed class InstallerForm : Form
         FormClosing+=(_,e)=>{ if(operation!=null) { closeAfterCancel=true;operation.Cancel();e.Cancel=true;status.Text="Stopping…"; } };
         if(uninstall) { install.Text="Uninstall";desktop.Enabled=false;path.Enabled=false;status.Text="Your modified files will be kept."; }
         else if(engine.ReadState() is not null) { install.Text="Update / repair";status.Text="Kestrel is installed."; }
-        animation.Tick+=(_,_)=>{ if(WindowState==FormWindowState.Minimized)return;canvas.Phase=(canvas.Phase+.022f)%(MathF.PI*2);canvas.Invalidate(true);progress.Advance(); };
+        animation.Tick+=(_,_)=>{ if(WindowState==FormWindowState.Minimized)return;progress.Advance(); };
         Shown+=(_,_)=>animation.Start();FormClosed+=(_,_)=>animation.Stop();SizeChanged+=(_,_)=>ApplyFrame();ApplyFrame();
         AcceptButton=install;CancelButton=cancel;ActiveControl=install;
         KeyPreview=true;KeyDown+=(_,e)=>{ if(e.KeyCode==Keys.Escape)Close(); };
@@ -93,8 +93,8 @@ public sealed class InstallerForm : Form
 
     private Panel CreateTitlebar()
     {
-        var titlebar=new Panel { Dock=DockStyle.Top,Height=42,BackColor=Color.Transparent,Padding=new Padding(16,0,0,0) };
-        var caption=new Label { Text="Kestrel setup",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(128,149,170),BackColor=Color.Transparent,Font=new Font("Segoe UI",9) };
+        var titlebar=new Panel { Dock=DockStyle.Top,Height=42,BackColor=Color.FromArgb(11,16,24),Padding=new Padding(16,0,0,0) };
+        var caption=new Label { Text="Kestrel setup",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(128,149,170),BackColor=Color.FromArgb(11,16,24),Font=new Font("Segoe UI",9) };
         titlebar.Controls.Add(caption);
         var close=WindowButton("×","windowClose","Close",Color.FromArgb(161,53,73));
         var minimize=WindowButton("−","windowMinimize","Minimize",Color.FromArgb(31,47,66));

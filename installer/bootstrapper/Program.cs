@@ -13,6 +13,10 @@ internal static class Program
         {
             if(Value("--wait-for") is string pid)
             { try { Process.GetProcessById(int.Parse(pid)).WaitForExit(15000); }catch(ArgumentException){} }
+            if(args.Contains("--render-test"))
+            {
+                File.WriteAllText(Value("--report")??"render-test.json",JsonSerializer.Serialize(RenderingTests.Run()));return 0;
+            }
             if(args.Contains("--self-test"))
             {
                 var result=InstallerTests.Run().GetAwaiter().GetResult();
@@ -33,7 +37,15 @@ internal static class Program
                 string copy=Path.Combine(Path.GetTempPath(),"Kestrel-uninstall-"+Guid.NewGuid().ToString("N")+".exe");File.Copy(current,copy);
                 var start=new ProcessStartInfo(copy) { UseShellExecute=false };
                 start.ArgumentList.Add("--uninstall");start.ArgumentList.Add("--wait-for");start.ArgumentList.Add(Environment.ProcessId.ToString());
+                if(args.Contains("--quiet"))start.ArgumentList.Add("--quiet");
+                if(Value("--report") is string removalReport) { start.ArgumentList.Add("--report");start.ArgumentList.Add(Path.GetFullPath(removalReport)); }
                 Process.Start(start);return 0;
+            }
+            if(uninstall&&args.Contains("--quiet"))
+            {
+                int preserved=new InstallerEngine().Uninstall();
+                if(Value("--report") is string report)File.WriteAllText(report,JsonSerializer.Serialize(new { ok=true,preserved }));
+                return 0;
             }
             ApplicationConfiguration.Initialize();using Form form=args.Contains("--license-view")?new LicenseDialog():new InstallerForm(uninstall);
             if(Value("--screenshot") is string image)
@@ -57,7 +69,7 @@ internal static class Program
         catch(Exception error)
         {
             if(Value("--report") is string report)File.WriteAllText(report,JsonSerializer.Serialize(new { ok=false,error=error.ToString() }));
-            if(!args.Contains("--self-test")&&!args.Contains("--install"))MessageBox.Show(error.Message,"Kestrel setup failed",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            if(!args.Contains("--self-test")&&!args.Contains("--install")&&!args.Contains("--quiet")&&!args.Contains("--render-test"))MessageBox.Show(error.Message,"Kestrel setup failed",MessageBoxButtons.OK,MessageBoxIcon.Error);
             return 1;
         }
     }

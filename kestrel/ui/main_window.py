@@ -1070,7 +1070,7 @@ class MainWindow(QMainWindow):
             ("Version evidence", result.version_evidence),
             ("Entries", str(len(result.entries))),
             *result.properties.items(),
-            ("Warnings", "\n".join(result.warnings) or "None"),
+            ("Container warnings", "\n".join(result.warnings) or "None; source recovery is checked separately for each module."),
             ("Mode", "Static inspection; input bytes are not modified"),
         ])
         detection = next((entry for entry in self.entries if entry.content_type == 'detection'), None)

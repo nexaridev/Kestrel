@@ -2,7 +2,7 @@ from PySide6.QtCore import Qt, QPointF, QRectF, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPainterPathStroker, QPen, QPolygonF
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QComboBox, QGraphicsView, QGraphicsScene, QGraphicsPathItem, QGraphicsItem,
-    QPlainTextEdit, QFileDialog, QSplitter)
+    QPlainTextEdit, QFileDialog, QSplitter, QCheckBox)
 from PySide6.QtSvg import QSvgGenerator
 from ..core.flow import control_flow, scopes
 from ..core.flow_layout import layout_blocks
@@ -79,12 +79,20 @@ class FlowView(QWidget):
         row = QHBoxLayout()
         self.selector = QComboBox()
         self.selector.setMinimumWidth(200)
+        self.selector.setEditable(True)
+        self.selector.setInsertPolicy(QComboBox.NoInsert)
+        self.selector.setToolTip('Search or choose a function. Each function has its own control-flow graph.')
         self.selector.currentIndexChanged.connect(self._draw)
         self.presentation = QComboBox()
         self.presentation.addItems(["Plain English", "Bytecode"])
         self.presentation.currentIndexChanged.connect(self._draw)
         row.addWidget(self.selector, 1)
         row.addWidget(self.presentation)
+        self.segmented = QCheckBox('Split long blocks')
+        self.segmented.setChecked(True)
+        self.segmented.setToolTip('Split long straight-line blocks at source-line boundaries for readability. Added connections mean execution continues; they are not new branches.')
+        self.segmented.toggled.connect(self._draw)
+        row.addWidget(self.segmented)
         for label, callback in [("Overview", self.fit), ("Readable", self.readable), ("Export SVG", self.export_svg)]:
             button = QPushButton(label)
             button.clicked.connect(callback)
@@ -209,7 +217,8 @@ class FlowView(QWidget):
             return
         name, code = self._scopes[max(0, self.selector.currentIndex())]
         try:
-            graph = control_flow(code)
+            import types
+            graph = control_flow(code, max_block_instructions=24 if self.segmented.isChecked() and isinstance(code, types.CodeType) else None)
         except (ValueError, TypeError, IndexError) as exc:
             self.note.setText(f"Cannot decode this scope: {exc}")
             return
@@ -217,6 +226,10 @@ class FlowView(QWidget):
             self.note.setText("Scope exceeds the 400-block display limit. Select a smaller function or export through the CLI.")
             return
         self.note.setText(f"{len(graph['blocks'])} blocks · {len(graph['edges'])} edges | Scroll: zoom · drag: pan · select: full instructions | red: exception · blue: branch · green: next · yellow: jump · purple: resume")
+        if self._scopes and name == '<module>':
+            self.note.setText(f"Module setup · {len(self._scopes)-1} nested functions/scopes in the selector above. This graph shows top-level execution only. " + self.note.text())
+        if self.segmented.isChecked() and self._entry.content_type not in ('native-graph', 'native-cfg'):
+            self.note.setText(self.note.text() + ' | Long blocks are split into display segments; green links continue the same path.')
         if self._entry.content_type=='native-graph':
             self.note.setText(f"{len(graph['blocks'])} nodes · {len(graph['edges'])} call relations | Function boundaries guessed; static targets only; buffer dataflow unresolved. Select nodes or arrows for evidence.")
         positions = layout_blocks(graph)

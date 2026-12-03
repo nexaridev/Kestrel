@@ -38,6 +38,8 @@ jobs:
           ./dist/Kestrel/kestrel-cli.exe selftest
           $testRun = Start-Process ./dist/release/KestrelSetup.exe -ArgumentList '--self-test --report installer-test.json' -Wait -PassThru -WindowStyle Hidden
           if ($testRun.ExitCode -ne 0) { throw 'Installer self-test failed' }
+          $renderRun = Start-Process ./dist/release/KestrelSetup.exe -ArgumentList '--render-test --report installer-render-test.json' -Wait -PassThru -WindowStyle Hidden
+          if ($renderRun.ExitCode -ne 0) { throw 'Installer rendering test failed' }
       - name: Publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
