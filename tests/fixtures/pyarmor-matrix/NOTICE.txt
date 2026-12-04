@@ -1,0 +1,2 @@
+Fixture source: Kestrel test corpus, Copyright 2026 Nexaridev.
+PyArmor trial runtime binaries and generated runtime package stubs: Dashingsoft, https://pyarmor.readthedocs.io/en/latest/licenses.html . These third-party test artifacts are not relicensed under Kestrel's Apache-2.0 license and are not included in the installed application. No paid license or user license files are included.

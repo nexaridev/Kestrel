@@ -1,0 +1,2096 @@
+{
+  "generator_may_contact_vendor": true,
+  "installation_performed_by_generator": false,
+  "samples_executed": false,
+  "cases": [
+    {
+      "version": "8.0.0",
+      "mode": "default",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [],
+      "reported_version": "8.0",
+      "effective_flags": [],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    No module named 'pyarmor.cli.ruler'\n",
+      "reason": "PyArmor 8.0 CLI/core incompatibility: core 1.0 fails importing pyarmor.cli.ruler; core 1.0.15 requires the missing Context.target_platforms property.",
+      "validation_status": "FAIL",
+      "attempts": [
+        {
+          "core_version": "1.0.15",
+          "exit_code": 2,
+          "reason": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    'Context' object has no attribute 'target_platforms'\n"
+        },
+        {
+          "core_version": "1.0",
+          "exit_code": 2,
+          "reason": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    No module named 'pyarmor.cli.ruler'\n"
+        }
+      ],
+      "environment": {
+        "python": "3.11.18",
+        "pyarmor": "8.0",
+        "cli_core": "1.0"
+      }
+    },
+    {
+      "version": "8.0.0",
+      "mode": "mix-str",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--mix-str"
+      ],
+      "reported_version": "8.0",
+      "effective_flags": [
+        "--mix-str"
+      ],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    No module named 'pyarmor.cli.ruler'\n",
+      "reason": "PyArmor 8.0 CLI/core incompatibility: core 1.0 fails importing pyarmor.cli.ruler; core 1.0.15 requires the missing Context.target_platforms property.",
+      "validation_status": "FAIL",
+      "attempts": [
+        {
+          "core_version": "1.0.15",
+          "exit_code": 2,
+          "reason": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    'Context' object has no attribute 'target_platforms'\n"
+        },
+        {
+          "core_version": "1.0",
+          "exit_code": 2,
+          "reason": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    No module named 'pyarmor.cli.ruler'\n"
+        }
+      ],
+      "environment": {
+        "python": "3.11.18",
+        "pyarmor": "8.0",
+        "cli_core": "1.0"
+      }
+    },
+    {
+      "version": "8.0.0",
+      "mode": "restrict",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--restrict"
+      ],
+      "reported_version": "8.0",
+      "effective_flags": [
+        "--restrict"
+      ],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    No module named 'pyarmor.cli.ruler'\n",
+      "reason": "PyArmor 8.0 CLI/core incompatibility: core 1.0 fails importing pyarmor.cli.ruler; core 1.0.15 requires the missing Context.target_platforms property.",
+      "validation_status": "FAIL",
+      "attempts": [
+        {
+          "core_version": "1.0.15",
+          "exit_code": 2,
+          "reason": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    'Context' object has no attribute 'target_platforms'\n"
+        },
+        {
+          "core_version": "1.0",
+          "exit_code": 2,
+          "reason": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    No module named 'pyarmor.cli.ruler'\n"
+        }
+      ],
+      "environment": {
+        "python": "3.11.18",
+        "pyarmor": "8.0",
+        "cli_core": "1.0"
+      }
+    },
+    {
+      "version": "8.0.0",
+      "mode": "outer",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--outer"
+      ],
+      "reported_version": "8.0",
+      "effective_flags": [
+        "--outer"
+      ],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    No module named 'pyarmor.cli.ruler'\n",
+      "reason": "PyArmor 8.0 CLI/core incompatibility: core 1.0 fails importing pyarmor.cli.ruler; core 1.0.15 requires the missing Context.target_platforms property.",
+      "validation_status": "FAIL",
+      "attempts": [
+        {
+          "core_version": "1.0.15",
+          "exit_code": 2,
+          "reason": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    'Context' object has no attribute 'target_platforms'\n"
+        },
+        {
+          "core_version": "1.0",
+          "exit_code": 2,
+          "reason": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    No module named 'pyarmor.cli.ruler'\n"
+        }
+      ],
+      "environment": {
+        "python": "3.11.18",
+        "pyarmor": "8.0",
+        "cli_core": "1.0"
+      }
+    },
+    {
+      "version": "8.0.0",
+      "mode": "bcc",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--enable-bcc"
+      ],
+      "reported_version": "8.0",
+      "effective_flags": [
+        "--enable",
+        "bcc"
+      ],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    No module named 'pyarmor.cli.ruler'\n",
+      "reason": "PyArmor 8.0 CLI/core incompatibility: core 1.0 fails importing pyarmor.cli.ruler; core 1.0.15 requires the missing Context.target_platforms property.",
+      "validation_status": "FAIL",
+      "attempts": [
+        {
+          "core_version": "1.0.15",
+          "exit_code": 2,
+          "reason": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    'Context' object has no attribute 'target_platforms'\n"
+        },
+        {
+          "core_version": "1.0",
+          "exit_code": 2,
+          "reason": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    No module named 'pyarmor.cli.ruler'\n"
+        }
+      ],
+      "environment": {
+        "python": "3.11.18",
+        "pyarmor": "8.0",
+        "cli_core": "1.0"
+      }
+    },
+    {
+      "version": "8.0.0",
+      "mode": "jit",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--enable-jit"
+      ],
+      "reported_version": "8.0",
+      "effective_flags": [
+        "--enable",
+        "jit"
+      ],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    No module named 'pyarmor.cli.ruler'\n",
+      "reason": "PyArmor 8.0 CLI/core incompatibility: core 1.0 fails importing pyarmor.cli.ruler; core 1.0.15 requires the missing Context.target_platforms property.",
+      "validation_status": "FAIL",
+      "attempts": [
+        {
+          "core_version": "1.0.15",
+          "exit_code": 2,
+          "reason": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    'Context' object has no attribute 'target_platforms'\n"
+        },
+        {
+          "core_version": "1.0",
+          "exit_code": 2,
+          "reason": "INFO     Python 3.11.18\nINFO     Pyarmor 8.0 (trial), 000000, non-profits\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nCRITICAL unknown error, please check pyarmor.error.log\nERROR    No module named 'pyarmor.cli.ruler'\n"
+        }
+      ],
+      "environment": {
+        "python": "3.11.18",
+        "pyarmor": "8.0",
+        "cli_core": "1.0"
+      }
+    },
+    {
+      "version": "8.4.0",
+      "mode": "default",
+      "status": "verified",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [],
+      "reported_version": "8.4.0",
+      "effective_flags": [],
+      "generation_exit_code": 0,
+      "generation_log": "INFO     Python 3.12.4\nINFO     Pyarmor 8.4.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nINFO     target platforms {'windows.amd64'}\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\8.4.0\\default\\pyarmor_runtime_000000\\pyarmor_runtime.pyd\nINFO     patch runtime file\nINFO     generate runtime files OK\nINFO     start to obfuscate scripts\nINFO     process resource \"fixture_source\"\nINFO     obfuscating file fixture_source.py\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\8.4.0\\default\\fixture_source.py\nINFO     obfuscate scripts OK\n",
+      "reason": null,
+      "normalization": {
+        "source_line": 3,
+        "format": "pyarmor",
+        "partial": false,
+        "still_encrypted_functions": [],
+        "function_inventory": "parsed recursively",
+        "opaque_calls": [
+          "__pyarmor_enter_*",
+          "__pyarmor_exit_*",
+          "__pyarmor_leave_*"
+        ],
+        "input_executed": false,
+        "route": "bytecode",
+        "validation_dword_matches": true,
+        "authentication": "GCM tag absent; structural verification only",
+        "envelope": {
+          "runtime_id": "000000",
+          "python_version": "3.12",
+          "pyc_magic": "cb0d0d0a",
+          "protection_type": 8,
+          "ciphertext_offset": 64,
+          "ciphertext_size": 2372,
+          "layout_evidence": "supplied header layout; bounds checked, decryption verified separately"
+        },
+        "runtime_evidence": {
+          "runtime_sha256": "252d7bb6990044dee2b49fe0ce466d261c9e330ad36916ed847b063eb5cc1d13",
+          "profile": "windows-x64-gcc-md5-v1",
+          "prefix_offset": 521772,
+          "md5_anchor_offset": 26494,
+          "rsa_offset": 521824,
+          "rsa_size": 140,
+          "signature_offset": 522000,
+          "signature_size": 71,
+          "xor_blob_offset": 538432,
+          "prefix_bytes_hashed": 20
+        },
+        "validation_dword": "12090400",
+        "opaque_ir": [
+          {
+            "function": "<module>",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_34822__"
+          },
+          {
+            "function": "<module>",
+            "offset": 114,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_34823__"
+          },
+          {
+            "function": "<module>",
+            "offset": 140,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_34823__"
+          },
+          {
+            "function": "classify",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_34825__"
+          },
+          {
+            "function": "classify",
+            "offset": 136,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_34826__"
+          },
+          {
+            "function": "classify",
+            "offset": 162,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_34826__"
+          },
+          {
+            "function": "Counter",
+            "offset": 14,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_34828__"
+          },
+          {
+            "function": "Counter",
+            "offset": 74,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_34829__"
+          },
+          {
+            "function": "Counter",
+            "offset": 100,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_34829__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_34831__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 66,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_34832__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 92,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_34832__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_34834__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 116,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_34835__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 142,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_34835__"
+          }
+        ],
+        "unsupported_reason": null
+      },
+      "functions": [
+        {
+          "function": "<module>",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 84,
+          "iv_offset": 0
+        },
+        {
+          "function": "classify",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 106,
+          "iv_offset": 132
+        },
+        {
+          "function": "Counter",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 34,
+          "segment_size": 36,
+          "iv_offset": 70
+        },
+        {
+          "function": "Counter.__init__",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 36,
+          "iv_offset": 62
+        },
+        {
+          "function": "Counter.increment",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 86,
+          "iv_offset": 0
+        }
+      ],
+      "validation_status": "PASS",
+      "bytecode_proof": {
+        "function": "Counter.increment",
+        "expected_body_bytes": 64,
+        "expected_body_sha256": "92022e875e7d3e8d2fa2404ec4550655a4a2d19521468eeae275280e48e0a4cb",
+        "verified": true,
+        "comparison": "exact body bytes after constant-pool index remapping; opaque wrapper retained"
+      },
+      "normalized_pyc_sha256": "e47e0c7850dee537dfbbfc60794c9e8d377410c54da4ca732f35ca5bce2a0171",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "8.4.0",
+        "cli_core": "5.4.3"
+      }
+    },
+    {
+      "version": "8.4.0",
+      "mode": "mix-str",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--mix-str"
+      ],
+      "reported_version": "8.4.0",
+      "effective_flags": [
+        "--mix-str"
+      ],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.12.4\nINFO     Pyarmor 8.4.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nINFO     target platforms {'windows.amd64'}\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\8.4.0\\mix-str\\pyarmor_runtime_000000\\pyarmor_runtime.pyd\nINFO     patch runtime file\nINFO     generate runtime files OK\nINFO     start to obfuscate scripts\nINFO     process resource \"fixture_source\"\nINFO     obfuscating file fixture_source.py\nERROR    out of license\n",
+      "reason": "INFO     Python 3.12.4\nINFO     Pyarmor 8.4.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nINFO     target platforms {'windows.amd64'}\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\8.4.0\\mix-str\\pyarmor_runtime_000000\\pyarmor_runtime.pyd\nINFO     patch runtime file\nINFO     generate runtime files OK\nINFO     start to obfuscate scripts\nINFO     process resource \"fixture_source\"\nINFO     obfuscating file fixture_source.py\nERROR    out of license\n",
+      "validation_status": "FAIL",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "8.4.0",
+        "cli_core": "5.4.3"
+      }
+    },
+    {
+      "version": "8.4.0",
+      "mode": "restrict",
+      "status": "verified",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--restrict"
+      ],
+      "reported_version": "8.4.0",
+      "effective_flags": [
+        "--restrict"
+      ],
+      "generation_exit_code": 0,
+      "generation_log": "INFO     Python 3.12.4\nINFO     Pyarmor 8.4.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nINFO     target platforms {'windows.amd64'}\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\8.4.0\\restrict\\pyarmor_runtime_000000\\pyarmor_runtime.pyd\nINFO     patch runtime file\nINFO     generate runtime files OK\nINFO     start to obfuscate scripts\nINFO     process resource \"fixture_source\"\nINFO     obfuscating file fixture_source.py\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\8.4.0\\restrict\\fixture_source.py\nINFO     obfuscate scripts OK\n",
+      "reason": null,
+      "normalization": {
+        "source_line": 3,
+        "format": "pyarmor",
+        "partial": false,
+        "still_encrypted_functions": [],
+        "function_inventory": "parsed recursively",
+        "opaque_calls": [
+          "__pyarmor_enter_*",
+          "__pyarmor_exit_*",
+          "__pyarmor_leave_*"
+        ],
+        "input_executed": false,
+        "route": "bytecode",
+        "validation_dword_matches": true,
+        "authentication": "GCM tag absent; structural verification only",
+        "envelope": {
+          "runtime_id": "000000",
+          "python_version": "3.12",
+          "pyc_magic": "cb0d0d0a",
+          "protection_type": 8,
+          "ciphertext_offset": 64,
+          "ciphertext_size": 2372,
+          "layout_evidence": "supplied header layout; bounds checked, decryption verified separately"
+        },
+        "runtime_evidence": {
+          "runtime_sha256": "1c86a49bd21fe003dd21cb91f8ceead7edc7f182b11764d626173cd090301c52",
+          "profile": "windows-x64-gcc-md5-v1",
+          "prefix_offset": 521772,
+          "md5_anchor_offset": 26494,
+          "rsa_offset": 521824,
+          "rsa_size": 140,
+          "signature_offset": 522000,
+          "signature_size": 71,
+          "xor_blob_offset": 538432,
+          "prefix_bytes_hashed": 20
+        },
+        "validation_dword": "1e090400",
+        "opaque_ir": [
+          {
+            "function": "<module>",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_11716__"
+          },
+          {
+            "function": "<module>",
+            "offset": 114,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_11717__"
+          },
+          {
+            "function": "<module>",
+            "offset": 140,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_11717__"
+          },
+          {
+            "function": "classify",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_11719__"
+          },
+          {
+            "function": "classify",
+            "offset": 136,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_11720__"
+          },
+          {
+            "function": "classify",
+            "offset": 162,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_11720__"
+          },
+          {
+            "function": "Counter",
+            "offset": 14,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_11722__"
+          },
+          {
+            "function": "Counter",
+            "offset": 74,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_11723__"
+          },
+          {
+            "function": "Counter",
+            "offset": 100,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_11723__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_11725__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 66,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_11726__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 92,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_11726__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_11728__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 116,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_11729__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 142,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_11729__"
+          }
+        ],
+        "unsupported_reason": null
+      },
+      "functions": [
+        {
+          "function": "<module>",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 84,
+          "iv_offset": 110
+        },
+        {
+          "function": "classify",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 106,
+          "iv_offset": 132
+        },
+        {
+          "function": "Counter",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 34,
+          "segment_size": 36,
+          "iv_offset": 0
+        },
+        {
+          "function": "Counter.__init__",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 36,
+          "iv_offset": 62
+        },
+        {
+          "function": "Counter.increment",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 86,
+          "iv_offset": 0
+        }
+      ],
+      "validation_status": "PASS",
+      "bytecode_proof": {
+        "function": "Counter.increment",
+        "expected_body_bytes": 64,
+        "expected_body_sha256": "92022e875e7d3e8d2fa2404ec4550655a4a2d19521468eeae275280e48e0a4cb",
+        "verified": true,
+        "comparison": "exact body bytes after constant-pool index remapping; opaque wrapper retained"
+      },
+      "normalized_pyc_sha256": "d48fa3e6c98b3cdca471a42647e845b2e94a6c51bcb20aabaa4c8bc3f55fcd5a",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "8.4.0",
+        "cli_core": "5.4.3"
+      }
+    },
+    {
+      "version": "8.4.0",
+      "mode": "outer",
+      "status": "verified",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--outer"
+      ],
+      "reported_version": "8.4.0",
+      "effective_flags": [
+        "--outer"
+      ],
+      "generation_exit_code": 0,
+      "generation_log": "INFO     Python 3.12.4\nINFO     Pyarmor 8.4.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nINFO     target platforms {'windows.amd64'}\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\8.4.0\\outer\\pyarmor_runtime_000000\\pyarmor_runtime.pyd\nINFO     patch runtime file\nINFO     generate runtime files OK\nINFO     start to obfuscate scripts\nINFO     process resource \"fixture_source\"\nINFO     obfuscating file fixture_source.py\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\8.4.0\\outer\\fixture_source.py\nINFO     obfuscate scripts OK\n",
+      "reason": null,
+      "outer_key_exit_code": 0,
+      "outer_key_log": "INFO     Python 3.12.4\nINFO     Pyarmor 8.4.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     start to generate outer runtime key \"pyarmor.rkey\"\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\8.4.0\\outer\\pyarmor.rkey\nINFO     generate outer runtime key OK\n",
+      "normalization": {
+        "source_line": 3,
+        "format": "pyarmor",
+        "partial": false,
+        "still_encrypted_functions": [],
+        "function_inventory": "parsed recursively",
+        "opaque_calls": [
+          "__pyarmor_enter_*",
+          "__pyarmor_exit_*",
+          "__pyarmor_leave_*"
+        ],
+        "input_executed": false,
+        "route": "bytecode",
+        "validation_dword_matches": true,
+        "authentication": "GCM tag absent; structural verification only",
+        "envelope": {
+          "runtime_id": "000000",
+          "python_version": "3.12",
+          "pyc_magic": "cb0d0d0a",
+          "protection_type": 8,
+          "ciphertext_offset": 64,
+          "ciphertext_size": 2372,
+          "layout_evidence": "supplied header layout; bounds checked, decryption verified separately"
+        },
+        "runtime_evidence": {
+          "runtime_sha256": "cc043b5bc64aed3f3344ae641657ac1f98331c9578e1bf6ba904e0f70dc98d59",
+          "profile": "windows-x64-gcc-md5-v1",
+          "prefix_offset": 521772,
+          "md5_anchor_offset": 26494,
+          "rsa_offset": 521824,
+          "rsa_size": 140,
+          "signature_offset": 522000,
+          "signature_size": 83,
+          "xor_blob_offset": 538432,
+          "prefix_bytes_hashed": 20
+        },
+        "validation_dword": "12090800",
+        "outer_key": {
+          "sha256": "c07781646d2c418d000d17b6d5d3e1dd2788bb6c9cd303835a7a5f0d689ad555",
+          "coverage": "Container, runtime ID and RSA identity checked; signature authorization, expiry and device binding are not executed."
+        },
+        "opaque_ir": [
+          {
+            "function": "<module>",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_48378__"
+          },
+          {
+            "function": "<module>",
+            "offset": 114,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_48379__"
+          },
+          {
+            "function": "<module>",
+            "offset": 140,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_48379__"
+          },
+          {
+            "function": "classify",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_48381__"
+          },
+          {
+            "function": "classify",
+            "offset": 136,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_48382__"
+          },
+          {
+            "function": "classify",
+            "offset": 162,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_48382__"
+          },
+          {
+            "function": "Counter",
+            "offset": 14,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_48384__"
+          },
+          {
+            "function": "Counter",
+            "offset": 74,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_48385__"
+          },
+          {
+            "function": "Counter",
+            "offset": 100,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_48385__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_48387__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 66,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_48388__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 92,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_48388__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_48390__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 116,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_48391__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 142,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_48391__"
+          }
+        ],
+        "unsupported_reason": null
+      },
+      "functions": [
+        {
+          "function": "<module>",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 84,
+          "iv_offset": 0
+        },
+        {
+          "function": "classify",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 106,
+          "iv_offset": 132
+        },
+        {
+          "function": "Counter",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 34,
+          "segment_size": 36,
+          "iv_offset": 0
+        },
+        {
+          "function": "Counter.__init__",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 36,
+          "iv_offset": 62
+        },
+        {
+          "function": "Counter.increment",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 86,
+          "iv_offset": 0
+        }
+      ],
+      "validation_status": "PASS",
+      "bytecode_proof": {
+        "function": "Counter.increment",
+        "expected_body_bytes": 64,
+        "expected_body_sha256": "92022e875e7d3e8d2fa2404ec4550655a4a2d19521468eeae275280e48e0a4cb",
+        "verified": true,
+        "comparison": "exact body bytes after constant-pool index remapping; opaque wrapper retained"
+      },
+      "normalized_pyc_sha256": "c4e85e079ab9cec3c4b1c3bb77b3b8161e411be6f5bb011f81fee1ae864098dc",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "8.4.0",
+        "cli_core": "5.4.3"
+      }
+    },
+    {
+      "version": "8.4.0",
+      "mode": "bcc",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--enable-bcc"
+      ],
+      "reported_version": "8.4.0",
+      "effective_flags": [
+        "--enable",
+        "bcc"
+      ],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.12.4\nINFO     Pyarmor 8.4.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nERROR    out of license\n",
+      "reason": "INFO     Python 3.12.4\nINFO     Pyarmor 8.4.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nERROR    out of license\n",
+      "validation_status": "FAIL",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "8.4.0",
+        "cli_core": "5.4.3"
+      }
+    },
+    {
+      "version": "8.4.0",
+      "mode": "jit",
+      "status": "normalization_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--enable-jit"
+      ],
+      "reported_version": "8.4.0",
+      "effective_flags": [
+        "--enable",
+        "jit"
+      ],
+      "generation_exit_code": 0,
+      "generation_log": "INFO     Python 3.12.4\nINFO     Pyarmor 8.4.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nINFO     target platforms {'windows.amd64'}\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\8.4.0\\jit\\pyarmor_runtime_000000\\pyarmor_runtime.pyd\nINFO     patch runtime file\nINFO     generate runtime files OK\nINFO     start to obfuscate scripts\nINFO     process resource \"fixture_source\"\nINFO     obfuscating file fixture_source.py\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\8.4.0\\jit\\fixture_source.py\nINFO     obfuscate scripts OK\n",
+      "reason": "JIT/native payload is present; native decoding is unsupported.",
+      "normalization": {
+        "source_line": 3,
+        "format": "pyarmor",
+        "partial": true,
+        "still_encrypted_functions": null,
+        "function_inventory": "unavailable before decryption",
+        "opaque_calls": [
+          "__pyarmor_enter_*",
+          "__pyarmor_exit_*",
+          "__pyarmor_leave_*"
+        ],
+        "input_executed": false,
+        "route": "native",
+        "validation_dword_matches": true,
+        "authentication": "GCM tag absent; structural verification only",
+        "envelope": {
+          "runtime_id": "000000",
+          "python_version": "3.12",
+          "pyc_magic": "cb0d0d0a",
+          "protection_type": 8,
+          "ciphertext_offset": 64,
+          "ciphertext_size": 4891,
+          "layout_evidence": "supplied header layout; bounds checked, decryption verified separately"
+        },
+        "runtime_evidence": {
+          "runtime_sha256": "93bccd0a5839530de72ff9170d441f8c4233a10f941d4dec63ba65bf88e9359a",
+          "profile": "windows-x64-gcc-md5-v1",
+          "prefix_offset": 521772,
+          "md5_anchor_offset": 26494,
+          "rsa_offset": 521824,
+          "rsa_size": 140,
+          "signature_offset": 522000,
+          "signature_size": 71,
+          "xor_blob_offset": 538432,
+          "prefix_bytes_hashed": 20
+        },
+        "validation_dword": "12490400",
+        "unsupported_reason": "JIT/native payload is present; native decoding is unsupported."
+      },
+      "functions": [],
+      "validation_status": "FAIL",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "8.4.0",
+        "cli_core": "5.4.3"
+      }
+    },
+    {
+      "version": "8.6.0",
+      "mode": "default",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [],
+      "reported_version": "",
+      "reason": "No PyArmor 8.6/8.6.0 distribution exists in the queried package index; installation resolution failed.",
+      "validation_status": "FAIL",
+      "installation_evidence": "Using Python 3.11.18 environment at: build\\pyarmor-envs\\8.6.0\nerror: No solution found when resolving dependencies\n  cause: Because there is no version of pyarmor==8.6.0 and you require pyarmor==8.6.0, we can conclude that your requirements are unsatisfiable.\n"
+    },
+    {
+      "version": "8.6.0",
+      "mode": "mix-str",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--mix-str"
+      ],
+      "reported_version": "",
+      "reason": "No PyArmor 8.6/8.6.0 distribution exists in the queried package index; installation resolution failed.",
+      "validation_status": "FAIL",
+      "installation_evidence": "Using Python 3.11.18 environment at: build\\pyarmor-envs\\8.6.0\nerror: No solution found when resolving dependencies\n  cause: Because there is no version of pyarmor==8.6.0 and you require pyarmor==8.6.0, we can conclude that your requirements are unsatisfiable.\n"
+    },
+    {
+      "version": "8.6.0",
+      "mode": "restrict",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--restrict"
+      ],
+      "reported_version": "",
+      "reason": "No PyArmor 8.6/8.6.0 distribution exists in the queried package index; installation resolution failed.",
+      "validation_status": "FAIL",
+      "installation_evidence": "Using Python 3.11.18 environment at: build\\pyarmor-envs\\8.6.0\nerror: No solution found when resolving dependencies\n  cause: Because there is no version of pyarmor==8.6.0 and you require pyarmor==8.6.0, we can conclude that your requirements are unsatisfiable.\n"
+    },
+    {
+      "version": "8.6.0",
+      "mode": "outer",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--outer"
+      ],
+      "reported_version": "",
+      "reason": "No PyArmor 8.6/8.6.0 distribution exists in the queried package index; installation resolution failed.",
+      "validation_status": "FAIL",
+      "installation_evidence": "Using Python 3.11.18 environment at: build\\pyarmor-envs\\8.6.0\nerror: No solution found when resolving dependencies\n  cause: Because there is no version of pyarmor==8.6.0 and you require pyarmor==8.6.0, we can conclude that your requirements are unsatisfiable.\n"
+    },
+    {
+      "version": "8.6.0",
+      "mode": "bcc",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--enable-bcc"
+      ],
+      "reported_version": "",
+      "reason": "No PyArmor 8.6/8.6.0 distribution exists in the queried package index; installation resolution failed.",
+      "validation_status": "FAIL",
+      "installation_evidence": "Using Python 3.11.18 environment at: build\\pyarmor-envs\\8.6.0\nerror: No solution found when resolving dependencies\n  cause: Because there is no version of pyarmor==8.6.0 and you require pyarmor==8.6.0, we can conclude that your requirements are unsatisfiable.\n"
+    },
+    {
+      "version": "8.6.0",
+      "mode": "jit",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--enable-jit"
+      ],
+      "reported_version": "",
+      "reason": "No PyArmor 8.6/8.6.0 distribution exists in the queried package index; installation resolution failed.",
+      "validation_status": "FAIL",
+      "installation_evidence": "Using Python 3.11.18 environment at: build\\pyarmor-envs\\8.6.0\nerror: No solution found when resolving dependencies\n  cause: Because there is no version of pyarmor==8.6.0 and you require pyarmor==8.6.0, we can conclude that your requirements are unsatisfiable.\n"
+    },
+    {
+      "version": "9.0.0",
+      "mode": "default",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [],
+      "reported_version": "9.0.0",
+      "effective_flags": [],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.12.4\nERROR    'NoneType' object is not subscriptable\n",
+      "reason": "Upstream PyArmor 9.0.0 trial CLI crashes in Context.version_info: license_info is None (register.parse_token has no empty-token fallback); no fixture emitted.",
+      "validation_status": "FAIL",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "9.0.0",
+        "cli_core": "7.6.8"
+      }
+    },
+    {
+      "version": "9.0.0",
+      "mode": "mix-str",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--mix-str"
+      ],
+      "reported_version": "9.0.0",
+      "effective_flags": [
+        "--mix-str"
+      ],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.12.4\nERROR    'NoneType' object is not subscriptable\n",
+      "reason": "Upstream PyArmor 9.0.0 trial CLI crashes in Context.version_info: license_info is None (register.parse_token has no empty-token fallback); no fixture emitted.",
+      "validation_status": "FAIL",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "9.0.0",
+        "cli_core": "7.6.8"
+      }
+    },
+    {
+      "version": "9.0.0",
+      "mode": "restrict",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--restrict"
+      ],
+      "reported_version": "9.0.0",
+      "effective_flags": [
+        "--restrict"
+      ],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.12.4\nERROR    'NoneType' object is not subscriptable\n",
+      "reason": "Upstream PyArmor 9.0.0 trial CLI crashes in Context.version_info: license_info is None (register.parse_token has no empty-token fallback); no fixture emitted.",
+      "validation_status": "FAIL",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "9.0.0",
+        "cli_core": "7.6.8"
+      }
+    },
+    {
+      "version": "9.0.0",
+      "mode": "outer",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--outer"
+      ],
+      "reported_version": "9.0.0",
+      "effective_flags": [
+        "--outer"
+      ],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.12.4\nERROR    'NoneType' object is not subscriptable\n",
+      "reason": "Upstream PyArmor 9.0.0 trial CLI crashes in Context.version_info: license_info is None (register.parse_token has no empty-token fallback); no fixture emitted.",
+      "validation_status": "FAIL",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "9.0.0",
+        "cli_core": "7.6.8"
+      }
+    },
+    {
+      "version": "9.0.0",
+      "mode": "bcc",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--enable-bcc"
+      ],
+      "reported_version": "9.0.0",
+      "effective_flags": [
+        "--enable",
+        "bcc"
+      ],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.12.4\nERROR    'NoneType' object is not subscriptable\n",
+      "reason": "Upstream PyArmor 9.0.0 trial CLI crashes in Context.version_info: license_info is None (register.parse_token has no empty-token fallback); no fixture emitted.",
+      "validation_status": "FAIL",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "9.0.0",
+        "cli_core": "7.6.8"
+      }
+    },
+    {
+      "version": "9.0.0",
+      "mode": "jit",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--enable-jit"
+      ],
+      "reported_version": "9.0.0",
+      "effective_flags": [
+        "--enable",
+        "jit"
+      ],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.12.4\nERROR    'NoneType' object is not subscriptable\n",
+      "reason": "Upstream PyArmor 9.0.0 trial CLI crashes in Context.version_info: license_info is None (register.parse_token has no empty-token fallback); no fixture emitted.",
+      "validation_status": "FAIL",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "9.0.0",
+        "cli_core": "7.6.8"
+      }
+    },
+    {
+      "version": "9.3.0",
+      "mode": "default",
+      "status": "verified",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [],
+      "reported_version": "9.3.0",
+      "effective_flags": [],
+      "generation_exit_code": 0,
+      "generation_log": "INFO     Python 3.12.4\nINFO     Pyarmor 9.3.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nINFO     target platforms {'windows.amd64'}\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\9.3.0\\default\\pyarmor_runtime_000000\\pyarmor_runtime.pyd\nINFO     generate runtime files OK\nINFO     start to obfuscate scripts\nINFO     process resource \"fixture_source\"\nINFO     obfuscating file fixture_source.py\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\9.3.0\\default\\fixture_source.py\nINFO     obfuscate scripts OK\n",
+      "reason": null,
+      "normalization": {
+        "source_line": 3,
+        "format": "pyarmor",
+        "partial": false,
+        "still_encrypted_functions": [],
+        "function_inventory": "parsed recursively",
+        "opaque_calls": [
+          "__pyarmor_enter_*",
+          "__pyarmor_exit_*",
+          "__pyarmor_leave_*"
+        ],
+        "input_executed": false,
+        "route": "bytecode",
+        "validation_dword_matches": true,
+        "authentication": "GCM tag absent; structural verification only",
+        "envelope": {
+          "runtime_id": "000000",
+          "python_version": "3.12",
+          "pyc_magic": "cb0d0d0a",
+          "protection_type": 8,
+          "ciphertext_offset": 64,
+          "ciphertext_size": 2372,
+          "layout_evidence": "supplied header layout; bounds checked, decryption verified separately"
+        },
+        "runtime_evidence": {
+          "runtime_sha256": "9f6ee9f320f90e1f7ea0261e502287bc84bf9fc42d9ca23baeca5293c16fcf91",
+          "profile": "windows-x64-gcc-md5-v1",
+          "prefix_offset": 534572,
+          "md5_anchor_offset": 29854,
+          "rsa_offset": 534656,
+          "rsa_size": 140,
+          "signature_offset": 534832,
+          "signature_size": 71,
+          "xor_blob_offset": 551232,
+          "prefix_bytes_hashed": 20
+        },
+        "validation_dword": "12090400",
+        "opaque_ir": [
+          {
+            "function": "<module>",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_19699__"
+          },
+          {
+            "function": "<module>",
+            "offset": 114,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_19700__"
+          },
+          {
+            "function": "<module>",
+            "offset": 140,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_19700__"
+          },
+          {
+            "function": "classify",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_19702__"
+          },
+          {
+            "function": "classify",
+            "offset": 136,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_19703__"
+          },
+          {
+            "function": "classify",
+            "offset": 162,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_19703__"
+          },
+          {
+            "function": "Counter",
+            "offset": 14,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_19705__"
+          },
+          {
+            "function": "Counter",
+            "offset": 74,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_19706__"
+          },
+          {
+            "function": "Counter",
+            "offset": 100,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_19706__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_19708__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 66,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_19709__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 92,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_19709__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_19711__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 116,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_19712__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 142,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_19712__"
+          }
+        ],
+        "unsupported_reason": null
+      },
+      "functions": [
+        {
+          "function": "<module>",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 84,
+          "iv_offset": 0
+        },
+        {
+          "function": "classify",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 106,
+          "iv_offset": 0
+        },
+        {
+          "function": "Counter",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 34,
+          "segment_size": 36,
+          "iv_offset": 70
+        },
+        {
+          "function": "Counter.__init__",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 36,
+          "iv_offset": 62
+        },
+        {
+          "function": "Counter.increment",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 86,
+          "iv_offset": 0
+        }
+      ],
+      "validation_status": "PASS",
+      "bytecode_proof": {
+        "function": "Counter.increment",
+        "expected_body_bytes": 64,
+        "expected_body_sha256": "92022e875e7d3e8d2fa2404ec4550655a4a2d19521468eeae275280e48e0a4cb",
+        "verified": true,
+        "comparison": "exact body bytes after constant-pool index remapping; opaque wrapper retained"
+      },
+      "normalized_pyc_sha256": "3e3db57d239a1c2c4fe21acb97c78ac98bc70c843369bbab71258cf67dcb90a3",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "9.3.0",
+        "cli_core": "8.2.1"
+      }
+    },
+    {
+      "version": "9.3.0",
+      "mode": "mix-str",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--mix-str"
+      ],
+      "reported_version": "9.3.0",
+      "effective_flags": [
+        "--mix-str"
+      ],
+      "generation_exit_code": 2,
+      "generation_log": "INFO     Python 3.12.4\nINFO     Pyarmor 9.3.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nINFO     target platforms {'windows.amd64'}\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\9.3.0\\mix-str\\pyarmor_runtime_000000\\pyarmor_runtime.pyd\nINFO     generate runtime files OK\nINFO     start to obfuscate scripts\nINFO     process resource \"fixture_source\"\nINFO     obfuscating file fixture_source.py\nERROR    out of license\n",
+      "reason": "INFO     Python 3.12.4\nINFO     Pyarmor 9.3.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nINFO     target platforms {'windows.amd64'}\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\9.3.0\\mix-str\\pyarmor_runtime_000000\\pyarmor_runtime.pyd\nINFO     generate runtime files OK\nINFO     start to obfuscate scripts\nINFO     process resource \"fixture_source\"\nINFO     obfuscating file fixture_source.py\nERROR    out of license\n",
+      "validation_status": "FAIL",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "9.3.0",
+        "cli_core": "8.2.1"
+      }
+    },
+    {
+      "version": "9.3.0",
+      "mode": "restrict",
+      "status": "verified",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--restrict"
+      ],
+      "reported_version": "9.3.0",
+      "effective_flags": [
+        "--restrict"
+      ],
+      "generation_exit_code": 0,
+      "generation_log": "INFO     Python 3.12.4\nINFO     Pyarmor 9.3.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nINFO     target platforms {'windows.amd64'}\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\9.3.0\\restrict\\pyarmor_runtime_000000\\pyarmor_runtime.pyd\nINFO     generate runtime files OK\nINFO     start to obfuscate scripts\nINFO     process resource \"fixture_source\"\nINFO     obfuscating file fixture_source.py\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\9.3.0\\restrict\\fixture_source.py\nINFO     obfuscate scripts OK\n",
+      "reason": null,
+      "normalization": {
+        "source_line": 3,
+        "format": "pyarmor",
+        "partial": false,
+        "still_encrypted_functions": [],
+        "function_inventory": "parsed recursively",
+        "opaque_calls": [
+          "__pyarmor_enter_*",
+          "__pyarmor_exit_*",
+          "__pyarmor_leave_*"
+        ],
+        "input_executed": false,
+        "route": "bytecode",
+        "validation_dword_matches": true,
+        "authentication": "GCM tag absent; structural verification only",
+        "envelope": {
+          "runtime_id": "000000",
+          "python_version": "3.12",
+          "pyc_magic": "cb0d0d0a",
+          "protection_type": 8,
+          "ciphertext_offset": 64,
+          "ciphertext_size": 2372,
+          "layout_evidence": "supplied header layout; bounds checked, decryption verified separately"
+        },
+        "runtime_evidence": {
+          "runtime_sha256": "692e1b50d006c9629d9c5d4a33b1468228da8cb4bdb57d7fbc0dd5342fd3bbd3",
+          "profile": "windows-x64-gcc-md5-v1",
+          "prefix_offset": 534572,
+          "md5_anchor_offset": 29854,
+          "rsa_offset": 534656,
+          "rsa_size": 140,
+          "signature_offset": 534832,
+          "signature_size": 71,
+          "xor_blob_offset": 551232,
+          "prefix_bytes_hashed": 20
+        },
+        "validation_dword": "1e090400",
+        "opaque_ir": [
+          {
+            "function": "<module>",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_63322__"
+          },
+          {
+            "function": "<module>",
+            "offset": 114,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_63323__"
+          },
+          {
+            "function": "<module>",
+            "offset": 140,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_63323__"
+          },
+          {
+            "function": "classify",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_63325__"
+          },
+          {
+            "function": "classify",
+            "offset": 136,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_63326__"
+          },
+          {
+            "function": "classify",
+            "offset": 162,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_63326__"
+          },
+          {
+            "function": "Counter",
+            "offset": 14,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_63328__"
+          },
+          {
+            "function": "Counter",
+            "offset": 74,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_63329__"
+          },
+          {
+            "function": "Counter",
+            "offset": 100,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_63329__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_63331__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 66,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_63332__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 92,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_63332__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_63334__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 116,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_63335__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 142,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_63335__"
+          }
+        ],
+        "unsupported_reason": null
+      },
+      "functions": [
+        {
+          "function": "<module>",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 84,
+          "iv_offset": 110
+        },
+        {
+          "function": "classify",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 106,
+          "iv_offset": 132
+        },
+        {
+          "function": "Counter",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 34,
+          "segment_size": 36,
+          "iv_offset": 0
+        },
+        {
+          "function": "Counter.__init__",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 36,
+          "iv_offset": 0
+        },
+        {
+          "function": "Counter.increment",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 86,
+          "iv_offset": 112
+        }
+      ],
+      "validation_status": "PASS",
+      "bytecode_proof": {
+        "function": "Counter.increment",
+        "expected_body_bytes": 64,
+        "expected_body_sha256": "92022e875e7d3e8d2fa2404ec4550655a4a2d19521468eeae275280e48e0a4cb",
+        "verified": true,
+        "comparison": "exact body bytes after constant-pool index remapping; opaque wrapper retained"
+      },
+      "normalized_pyc_sha256": "d906bce257c6e53481285f9fee9ea37d5e8d5c924a9dbe8604173e20d7b99d3c",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "9.3.0",
+        "cli_core": "8.2.1"
+      }
+    },
+    {
+      "version": "9.3.0",
+      "mode": "outer",
+      "status": "verified",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--outer"
+      ],
+      "reported_version": "9.3.0",
+      "effective_flags": [
+        "--outer"
+      ],
+      "generation_exit_code": 0,
+      "generation_log": "INFO     Python 3.12.4\nINFO     Pyarmor 9.3.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nINFO     target platforms {'windows.amd64'}\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\9.3.0\\outer\\pyarmor_runtime_000000\\pyarmor_runtime.pyd\nINFO     generate runtime files OK\nINFO     start to obfuscate scripts\nINFO     process resource \"fixture_source\"\nINFO     obfuscating file fixture_source.py\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\9.3.0\\outer\\fixture_source.py\nINFO     obfuscate scripts OK\n",
+      "reason": null,
+      "outer_key_exit_code": 0,
+      "outer_key_log": "INFO     Python 3.12.4\nINFO     Pyarmor 9.3.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     start to generate outer runtime key \"pyarmor.rkey\"\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\9.3.0\\outer\\pyarmor.rkey\nINFO     generate outer runtime key OK\n",
+      "normalization": {
+        "source_line": 3,
+        "format": "pyarmor",
+        "partial": false,
+        "still_encrypted_functions": [],
+        "function_inventory": "parsed recursively",
+        "opaque_calls": [
+          "__pyarmor_enter_*",
+          "__pyarmor_exit_*",
+          "__pyarmor_leave_*"
+        ],
+        "input_executed": false,
+        "route": "bytecode",
+        "validation_dword_matches": true,
+        "authentication": "GCM tag absent; structural verification only",
+        "envelope": {
+          "runtime_id": "000000",
+          "python_version": "3.12",
+          "pyc_magic": "cb0d0d0a",
+          "protection_type": 8,
+          "ciphertext_offset": 64,
+          "ciphertext_size": 2372,
+          "layout_evidence": "supplied header layout; bounds checked, decryption verified separately"
+        },
+        "runtime_evidence": {
+          "runtime_sha256": "b9a213c4d0a02cd38d58720503b08a7e3983528b4a74b9b8138f745fd30af84b",
+          "profile": "windows-x64-gcc-md5-v1",
+          "prefix_offset": 534572,
+          "md5_anchor_offset": 29854,
+          "rsa_offset": 534656,
+          "rsa_size": 140,
+          "signature_offset": 534832,
+          "signature_size": 83,
+          "xor_blob_offset": 551232,
+          "prefix_bytes_hashed": 20
+        },
+        "validation_dword": "12090800",
+        "outer_key": {
+          "sha256": "7fe8ca9e7abc9c3b45568d45f5f5371d3c1cade255997b70d8131d83d24ee8c1",
+          "coverage": "Container, runtime ID and RSA identity checked; signature authorization, expiry and device binding are not executed."
+        },
+        "opaque_ir": [
+          {
+            "function": "<module>",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_56755__"
+          },
+          {
+            "function": "<module>",
+            "offset": 114,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_56756__"
+          },
+          {
+            "function": "<module>",
+            "offset": 140,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_56756__"
+          },
+          {
+            "function": "classify",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_56758__"
+          },
+          {
+            "function": "classify",
+            "offset": 136,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_56759__"
+          },
+          {
+            "function": "classify",
+            "offset": 162,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_56759__"
+          },
+          {
+            "function": "Counter",
+            "offset": 14,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_56761__"
+          },
+          {
+            "function": "Counter",
+            "offset": 74,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_56762__"
+          },
+          {
+            "function": "Counter",
+            "offset": 100,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_56762__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_56764__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 66,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_56765__"
+          },
+          {
+            "function": "Counter.__init__",
+            "offset": 92,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_56765__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 6,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_enter_56767__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 116,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_56768__"
+          },
+          {
+            "function": "Counter.increment",
+            "offset": 142,
+            "kind": "opaque_protection_call",
+            "symbol": "__pyarmor_exit_56768__"
+          }
+        ],
+        "unsupported_reason": null
+      },
+      "functions": [
+        {
+          "function": "<module>",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 84,
+          "iv_offset": 0
+        },
+        {
+          "function": "classify",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 106,
+          "iv_offset": 132
+        },
+        {
+          "function": "Counter",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 34,
+          "segment_size": 36,
+          "iv_offset": 0
+        },
+        {
+          "function": "Counter.__init__",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 36,
+          "iv_offset": 0
+        },
+        {
+          "function": "Counter.increment",
+          "status": "decrypted",
+          "encrypted": true,
+          "segment_offset": 26,
+          "segment_size": 86,
+          "iv_offset": 112
+        }
+      ],
+      "validation_status": "PASS",
+      "bytecode_proof": {
+        "function": "Counter.increment",
+        "expected_body_bytes": 64,
+        "expected_body_sha256": "92022e875e7d3e8d2fa2404ec4550655a4a2d19521468eeae275280e48e0a4cb",
+        "verified": true,
+        "comparison": "exact body bytes after constant-pool index remapping; opaque wrapper retained"
+      },
+      "normalized_pyc_sha256": "1fac5981f0922a4d6af7317d25797deec249281ed88085a9d01096b19bfbd4cb",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "9.3.0",
+        "cli_core": "8.2.1"
+      }
+    },
+    {
+      "version": "9.3.0",
+      "mode": "bcc",
+      "status": "generation_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--enable-bcc"
+      ],
+      "reported_version": "9.3.0",
+      "effective_flags": [
+        "--enable",
+        "bcc"
+      ],
+      "generation_exit_code": 1,
+      "generation_log": "INFO     Python 3.12.4\nINFO     Pyarmor 9.3.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nERROR    out of license\n",
+      "reason": "INFO     Python 3.12.4\nINFO     Pyarmor 9.3.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nERROR    out of license\n",
+      "validation_status": "FAIL",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "9.3.0",
+        "cli_core": "8.2.1"
+      }
+    },
+    {
+      "version": "9.3.0",
+      "mode": "jit",
+      "status": "normalization_failed",
+      "synthetic": false,
+      "generated_sample_executed": false,
+      "requested_flags": [
+        "--enable-jit"
+      ],
+      "reported_version": "9.3.0",
+      "effective_flags": [
+        "--enable",
+        "jit"
+      ],
+      "generation_exit_code": 0,
+      "generation_log": "INFO     Python 3.12.4\nINFO     Pyarmor 9.3.0 (trial), 000000, non-profits\nINFO     Platform windows.x86_64\nINFO     search inputs ...\nINFO     find script C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\fixture_source.py\nINFO     find 1 top resources\nINFO     start to generate runtime files\nINFO     target platforms {'windows.amd64'}\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\9.3.0\\jit\\pyarmor_runtime_000000\\pyarmor_runtime.pyd\nINFO     generate runtime files OK\nINFO     start to obfuscate scripts\nINFO     process resource \"fixture_source\"\nINFO     obfuscating file fixture_source.py\nINFO     write C:\\Users\\ASUS\\OneDrive\\Desktop\\falcontest\\mybabyfc\\testing\\asdda\\kestrel\\kestrel\\tests\\fixtures\\pyarmor-matrix\\9.3.0\\jit\\fixture_source.py\nINFO     obfuscate scripts OK\n",
+      "reason": "JIT/native payload is present; native decoding is unsupported.",
+      "normalization": {
+        "source_line": 3,
+        "format": "pyarmor",
+        "partial": true,
+        "still_encrypted_functions": null,
+        "function_inventory": "unavailable before decryption",
+        "opaque_calls": [
+          "__pyarmor_enter_*",
+          "__pyarmor_exit_*",
+          "__pyarmor_leave_*"
+        ],
+        "input_executed": false,
+        "route": "native",
+        "validation_dword_matches": true,
+        "authentication": "GCM tag absent; structural verification only",
+        "envelope": {
+          "runtime_id": "000000",
+          "python_version": "3.12",
+          "pyc_magic": "cb0d0d0a",
+          "protection_type": 8,
+          "ciphertext_offset": 64,
+          "ciphertext_size": 4907,
+          "layout_evidence": "supplied header layout; bounds checked, decryption verified separately"
+        },
+        "runtime_evidence": {
+          "runtime_sha256": "fe362e787ccc32a048f1d6def7664daa0e0e253d986495fdbef9a60d22d91dc2",
+          "profile": "windows-x64-gcc-md5-v1",
+          "prefix_offset": 534572,
+          "md5_anchor_offset": 29854,
+          "rsa_offset": 534656,
+          "rsa_size": 140,
+          "signature_offset": 534832,
+          "signature_size": 71,
+          "xor_blob_offset": 551232,
+          "prefix_bytes_hashed": 20
+        },
+        "validation_dword": "12490400",
+        "unsupported_reason": "JIT/native payload is present; native decoding is unsupported."
+      },
+      "functions": [],
+      "validation_status": "FAIL",
+      "environment": {
+        "python": "3.12.4",
+        "pyarmor": "9.3.0",
+        "cli_core": "8.2.1"
+      }
+    }
+  ],
+  "files": [
+    {
+      "path": "8.4.0/default/fixture_source.py",
+      "bytes": 7198,
+      "sha256": "501cf5b1f380c0929a8157862f596f5a0eac6a313831dab48abd55d7cea05597",
+      "synthetic": false
+    },
+    {
+      "path": "8.4.0/default/pyarmor_runtime_000000/__init__.py",
+      "bytes": 103,
+      "sha256": "770fcf1e594cc54f7dec2d723fec76cef105033fccbf7d9a6716e316c636db9d",
+      "synthetic": false
+    },
+    {
+      "path": "8.4.0/default/pyarmor_runtime_000000/pyarmor_runtime.pyd",
+      "bytes": 625664,
+      "sha256": "252d7bb6990044dee2b49fe0ce466d261c9e330ad36916ed847b063eb5cc1d13",
+      "synthetic": false
+    },
+    {
+      "path": "8.4.0/jit/fixture_source.py",
+      "bytes": 14321,
+      "sha256": "ce432c8eff6c16a4c82f4e14af8e6c9bdd3e0c547a896ad680b8a7629652edbb",
+      "synthetic": false
+    },
+    {
+      "path": "8.4.0/jit/pyarmor_runtime_000000/__init__.py",
+      "bytes": 103,
+      "sha256": "cc6e774bacef031dec70e930dc9d8b0b0f75f623503542fae100db3106f53a6f",
+      "synthetic": false
+    },
+    {
+      "path": "8.4.0/jit/pyarmor_runtime_000000/pyarmor_runtime.pyd",
+      "bytes": 625664,
+      "sha256": "93bccd0a5839530de72ff9170d441f8c4233a10f941d4dec63ba65bf88e9359a",
+      "synthetic": false
+    },
+    {
+      "path": "8.4.0/mix-str/pyarmor_runtime_000000/__init__.py",
+      "bytes": 103,
+      "sha256": "8e8e081ce46d11398a49a1ab6a3586612a62ff28508a779f8fca525d35e88018",
+      "synthetic": false
+    },
+    {
+      "path": "8.4.0/mix-str/pyarmor_runtime_000000/pyarmor_runtime.pyd",
+      "bytes": 625664,
+      "sha256": "77beb299340f18b9c5fa4563091449c02c3eaebaaebe9dc24a0c78a86452fd4a",
+      "synthetic": false
+    },
+    {
+      "path": "8.4.0/outer/fixture_source.py",
+      "bytes": 7153,
+      "sha256": "5b28ea8af0aa1eb2e0dec7d78e969991fa06df8bab3b20c5777d09cb1e92d645",
+      "synthetic": false
+    },
+    {
+      "path": "8.4.0/outer/pyarmor.rkey",
+      "bytes": 506,
+      "sha256": "c07781646d2c418d000d17b6d5d3e1dd2788bb6c9cd303835a7a5f0d689ad555",
+      "synthetic": false
+    },
+    {
+      "path": "8.4.0/outer/pyarmor_runtime_000000/__init__.py",
+      "bytes": 103,
+      "sha256": "c5b8a80464093ac553055e09d3551e80f55a0d50c9a62bd3595564c7bfe72d92",
+      "synthetic": false
+    },
+    {
+      "path": "8.4.0/outer/pyarmor_runtime_000000/pyarmor_runtime.pyd",
+      "bytes": 625664,
+      "sha256": "cc043b5bc64aed3f3344ae641657ac1f98331c9578e1bf6ba904e0f70dc98d59",
+      "synthetic": false
+    },
+    {
+      "path": "8.4.0/restrict/fixture_source.py",
+      "bytes": 7255,
+      "sha256": "cc7969d48cce7a27aebfff1fb5e3e8b3761f76fee98a01033ff605d874acc206",
+      "synthetic": false
+    },
+    {
+      "path": "8.4.0/restrict/pyarmor_runtime_000000/__init__.py",
+      "bytes": 103,
+      "sha256": "2e18a910baac5631dd9cdaf8fbca7c8087b2e548857b64852b880d5dce4e6118",
+      "synthetic": false
+    },
+    {
+      "path": "8.4.0/restrict/pyarmor_runtime_000000/pyarmor_runtime.pyd",
+      "bytes": 625664,
+      "sha256": "1c86a49bd21fe003dd21cb91f8ceead7edc7f182b11764d626173cd090301c52",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/default/fixture_source.py",
+      "bytes": 7186,
+      "sha256": "a0a228fd692285b17c8983107bd36da7e218bf78978eec1bdcc645dc44ce4996",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/default/pyarmor_runtime_000000/__init__.py",
+      "bytes": 103,
+      "sha256": "1f17f67d26fc3af242ac28ef75c1ed78f388f57b9ae9558cccc04e6cf98bd9f2",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/default/pyarmor_runtime_000000/pyarmor_runtime.pyd",
+      "bytes": 639488,
+      "sha256": "9f6ee9f320f90e1f7ea0261e502287bc84bf9fc42d9ca23baeca5293c16fcf91",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/jit/fixture_source.py",
+      "bytes": 14448,
+      "sha256": "15231578b4e253184b2f7fd98b5a4b1e724a91430772543978c54447d24e351f",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/jit/pyarmor_runtime_000000/__init__.py",
+      "bytes": 103,
+      "sha256": "d6198fbbdc93d797dd0ddf0637ec970534d5452909e801411ff8bc35a97d8e65",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/jit/pyarmor_runtime_000000/pyarmor_runtime.pyd",
+      "bytes": 639488,
+      "sha256": "fe362e787ccc32a048f1d6def7664daa0e0e253d986495fdbef9a60d22d91dc2",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/mix-str/pyarmor_runtime_000000/__init__.py",
+      "bytes": 103,
+      "sha256": "48825e760e556b81c034f201cf3a3b8cff5e566a73a9e830048321f5a3b75ad6",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/mix-str/pyarmor_runtime_000000/pyarmor_runtime.pyd",
+      "bytes": 639488,
+      "sha256": "6b05f280337f6e788f7cf25cbf95c74ba55f1c70fdcc8d12a64f1746e6d45a50",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/outer/fixture_source.py",
+      "bytes": 7088,
+      "sha256": "6b91a7fa31e38842c28a2f5d7ae66ce1a0dba03ebe23aad21d4c05b627ff2557",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/outer/pyarmor.rkey",
+      "bytes": 499,
+      "sha256": "7fe8ca9e7abc9c3b45568d45f5f5371d3c1cade255997b70d8131d83d24ee8c1",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/outer/pyarmor_runtime_000000/__init__.py",
+      "bytes": 103,
+      "sha256": "fe2edf680a53b2d786deb6b5689e9ad0b7545b939aeaf55f6d32a6a2a4e7b4d4",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/outer/pyarmor_runtime_000000/pyarmor_runtime.pyd",
+      "bytes": 639488,
+      "sha256": "b9a213c4d0a02cd38d58720503b08a7e3983528b4a74b9b8138f745fd30af84b",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/restrict/fixture_source.py",
+      "bytes": 7203,
+      "sha256": "2b47613b745905e50f39dfb0b2c645b6879b49f6a0a97c91f1700e56f6fe987a",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/restrict/pyarmor_runtime_000000/__init__.py",
+      "bytes": 103,
+      "sha256": "01dfba055f929de9ebe7d23d91a1f074669f53065e5aee139e5300c4a8360a13",
+      "synthetic": false
+    },
+    {
+      "path": "9.3.0/restrict/pyarmor_runtime_000000/pyarmor_runtime.pyd",
+      "bytes": 639488,
+      "sha256": "692e1b50d006c9629d9c5d4a33b1468228da8cb4bdb57d7fbc0dd5342fd3bbd3",
+      "synthetic": false
+    },
+    {
+      "path": "fixture_source.py",
+      "bytes": 414,
+      "sha256": "9767b158b7498bd4ee6c6d55a7a8c785de8df3552161c11645ecef1559c56658",
+      "synthetic": false
+    },
+    {
+      "path": "NOTICE.txt",
+      "bytes": 393,
+      "sha256": "ea2e7b82c4886531b0ffdd098b0b894ba54b1b012d77146914bdef953e127f44",
+      "synthetic": false
+    },
+    {
+      "path": "README.txt",
+      "bytes": 1199,
+      "sha256": "1ed4632f9ececdd054be00718165983767901a94478abfaf40be51c9b5b1d22a",
+      "synthetic": false
+    },
+    {
+      "path": "synthetic-bytecode-envelope.bin",
+      "bytes": 68,
+      "sha256": "9f7aecdc872b5b559e729e264cb1eeb95dd29976cf9ce619c303744eb0e3f948",
+      "synthetic": true
+    },
+    {
+      "path": "synthetic-native-envelope.bin",
+      "bytes": 68,
+      "sha256": "924fb66ccfe4b6f406e3b60d5412fd4fc3d8a43871f0fac9d6b0c6a78f178a94",
+      "synthetic": true
+    }
+  ],
+  "acceptance_complete": false
+}

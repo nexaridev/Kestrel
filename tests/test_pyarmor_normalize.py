@@ -18,10 +18,10 @@ def synthetic(protection=0):
 
 class PyArmorInspectionTests(unittest.TestCase):
     def test_committed_fixture_hashes(self):
-        root=Path(__file__).parent/'fixtures/pyarmor-offline'
+        root=Path(__file__).parent/'fixtures/pyarmor-matrix'
         manifest=json.loads((root/'manifest.json').read_text(encoding='utf-8'))
         self.assertEqual(len(manifest['cases']),30)
-        self.assertTrue(all(case['status']=='not_tested' for case in manifest['cases']))
+        self.assertTrue(all(case['validation_status'] in ('PASS','FAIL') for case in manifest['cases']))
         for item in manifest['files']:
             data=(root/item['path']).read_bytes()
             self.assertEqual(hashlib.sha256(data).hexdigest(),item['sha256'])
@@ -35,7 +35,7 @@ class PyArmorInspectionTests(unittest.TestCase):
         self.assertTrue(result['partial'])
         self.assertIsNone(result['pyc'])
         self.assertIsNone(result['still_encrypted_functions'])
-        self.assertIn('key extractor',result['unsupported_reason'])
+        self.assertIn('runtime binary',result['unsupported_reason'])
 
     def test_type_nine_routes_native(self):
         result=normalize(synthetic(9))

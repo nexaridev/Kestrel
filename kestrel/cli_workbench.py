@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tokenize
 
-COMMANDS = {'native-session','patch-native','credits','decompile-native','decompile-jvm','rename-native','capabilities','instructions','views','view','export','export-all','image-preview','audio-play',
+COMMANDS = {'deobfuscate','native-session','patch-native','credits','decompile-native','decompile-jvm','rename-native','capabilities','instructions','views','view','export','export-all','image-preview','audio-play',
     'base64','metadata','values','edit-values','build','project','scratchpad','functions','search','xref',
     'sandbox','backends','mcp','gui'}
 
@@ -31,6 +31,8 @@ ACTION_MAP = {
 
 
 def configure(commands):
+    p=commands.add_parser('deobfuscate',help='Static obfuscator markers and bounded literal codec decoding')
+    p.add_argument('path');p.add_argument('--module');p.add_argument('--container');p.add_argument('--runtime');p.add_argument('--rkey');p.add_argument('--output')
     p = commands.add_parser('native-session', help='Persistent native analysis, batch edits, xrefs, SSA traces and call reachability')
     p.add_argument('action', choices=['create','show','batch','undo','redo','xrefs','trace','calls','callgraph','search'])
     p.add_argument('path'); p.add_argument('--report'); p.add_argument('--function'); p.add_argument('--symbol'); p.add_argument('--query')
@@ -152,6 +154,26 @@ def graph_svg(entry,path,scope='<module>'):
 
 def run(args):
     c=args.command
+    if c == 'deobfuscate':
+        from .core.obfuscation import inspect_obfuscation
+        if args.module:
+            data = member(load(args.path), args.module, args.container).payload
+        else:
+            with open(args.path, 'rb') as stream:
+                data=stream.read((8 << 20)+1)
+        result=inspect_obfuscation(data)
+        if not args.module:
+            from .core.normalize.pyarmor import normalize_file
+            normalized=normalize_file(args.path,args.runtime,args.rkey)
+            result['pyarmor']=[]
+            for report in normalized:
+                pyc=report.pop('pyc',None)
+                if args.output:
+                    if len(normalized)!=1:raise ValueError('Select one payload to export normalized PYC')
+                    if pyc is None:report['output_skipped']='No complete PYC available'
+                    else:report['output']=write_new(args.output,pyc)
+                result['pyarmor'].append(report)
+        return result
     if c == 'native-session':
         from .core import project
         from .core.native_workspace import NativeWorkspace

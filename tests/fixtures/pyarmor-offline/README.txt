@@ -1,1 +1,0 @@
-No real protected fixtures were generated. All 30 matrix cases are NOT TESTED. The two binary files are synthetic header test vectors, not encrypted PyArmor outputs. fixture_source.py is the fixed source for future offline generation. manifest.json records SHA-256 and missing environments. No sample was executed, no package was installed, and no network was used.

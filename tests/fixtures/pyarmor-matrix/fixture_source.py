@@ -1,10 +1,10 @@
 def classify(value):
     try:
         if value > 10:
-            return 'large'
-        return 'small'
+            return 'classification-large'
+        return 'classification-small'
     except TypeError:
-        return 'invalid'
+        return 'classification-invalid'
 
 class Counter:
     def __init__(self, start=0):

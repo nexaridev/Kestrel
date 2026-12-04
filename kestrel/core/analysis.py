@@ -76,6 +76,13 @@ def analyze(path: str) -> AnalysisResult:
     res = AnalysisResult(path=path)
     arch = None
     try:
+        from .normalize.pyarmor import inspect_file as inspect_pyarmor
+        normalized=inspect_pyarmor(path)
+        if normalized is not None:
+            res.format,res.entries,res.warnings,res.properties=normalized
+            res.python_version=res.properties['Detected Python']
+            res.version_evidence='PyArmor header and statically decoded marshal stream'
+            return res
         from .javascript import inspect_javascript
         javascript = inspect_javascript(path)
         if javascript is not None:
