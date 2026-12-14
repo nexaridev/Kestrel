@@ -1,0 +1,40 @@
+{
+  "name": "kestrel-desktop",
+  "version": "0.2.5",
+  "private": true,
+  "description": "Kestrel IDE and static analysis workbench",
+  "author": "Nexaridev",
+  "license": "Apache-2.0",
+  "main": "dist-main/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.main.json && tsc --noEmit && vite build",
+    "start": "electron .",
+    "test": "node tests/smoke.cjs",
+    "package": "node scripts/package.cjs"
+  },
+  "dependencies": {
+    "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@dagrejs/dagre": "^3.1.4",
+    "@lezer/highlight": "^1.2.5",
+    "@xyflow/react": "^13.0.3",
+    "codemirror": "^6.0.2",
+    "lucide-react": "^1.87.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "@types/dagre": "^0.7.54",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.6.1",
+    "playwright": "^1.65.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

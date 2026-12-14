@@ -98,6 +98,7 @@ def main(argv=None):
         elif args.command == "formats":
             output = {"ok": True, "capabilities": [
                 {"format": "PyInstaller", "support": "container extraction; best-effort Python recovery"},
+                {"format": "Android APK / DEX", "support": "Manifest, permissions, resources and optional JADX Java / Smali"},
                 {"format": "Standalone PYZ / PYC", "support": "Python archive / bytecode inspection"},
                 {'format': 'Lua', 'support': 'source text; standard 5.1–5.4 chunk functions, bytecode, constants and flow; optional unluac source recovery'},
                 {"format": "zipapp / PEX / wheel / egg / ZIP", "support": "ZIP members and original-source inspection; nested archives remain resources"},
@@ -147,7 +148,9 @@ def main(argv=None):
                     raise ValueError(result.error)
                 if args.command=='detect':
                     item=next((e for e in result.entries if e.content_type=='detection'),None)
-                    if item is None:
+                    if result.properties.get('Protector')=='PyArmor':
+                        output={'ok':True,'format':result.format,'protector':'PyArmor','protector_status':'detected','properties':result.properties,'warnings':result.warnings,'evidence':[{'module':e.name,'normalization':e.provenance.get('normalization')} for e in result.entries if e.evidence.get('pyarmor')]}
+                    elif item is None:
                         output={'ok':True,'format':result.format,'properties':result.properties,'warnings':result.warnings,
                                 'protector_status':'unresolved; no PE detection overview for this format'}
                     else:
@@ -176,7 +179,7 @@ def main(argv=None):
                         {"name": e.name, "container": e.container, "kind": e.kind.value,
                          "size": e.size, "python_version": e.python_version,
                          "content_type": e.content_type, "origin_path": e.origin_path,
-                         "confidence":e.confidence,"provenance":e.provenance,
+                         "confidence":e.confidence,"provenance":e.provenance,"protector":e.provenance.get("protector"),
                          "magic_type":e.evidence.get('magic_type','unknown'),
                          "entropy_bits_per_byte":e.evidence.get('entropy_bits_per_byte'),
                          "magic": e.pyc_magic.hex() or None, "original_source": e.source is not None}
@@ -207,10 +210,15 @@ def main(argv=None):
                         print(json.dumps(output, ensure_ascii=True))
                         return 0 if output['ok'] else 1
                     decompiler = RecoveryDecompiler(args.engine)
-                    source, warnings = decompiler.decompile(marshal.dumps(code), pyc.LOCAL_MAGIC)
+                    if matches[0].evidence.get('pyarmor'):
+                        from .core.analysis import RenderTask
+                        from dataclasses import replace
+                        source,warnings=RenderTask(replace(matches[0],code=code),'approx',decompiler)._render()
+                    else:
+                        source, warnings = decompiler.decompile(marshal.dumps(code), pyc.LOCAL_MAGIC)
                     output = {'ok': source is not None, 'module': matches[0].name, 'source': source,
                               'warnings': warnings, 'complete': source is not None and not output_is_incomplete(warnings),
-                              'executed': False, 'engine': args.engine}
+                              'executed': False, 'engine': args.engine, 'normalization':({'protector':'PyArmor','payload_decoded':not matches[0].evidence['pyarmor']['partial'],'source_view':'analysis-only'} if matches[0].evidence.get('pyarmor') else None)}
                     print(json.dumps(output, ensure_ascii=True))
                     return 0 if source is not None else 1
                 available = dict(scopes(code))

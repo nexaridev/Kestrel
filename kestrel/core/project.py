@@ -7,6 +7,9 @@ from pathlib import Path
 def fingerprint(path):
     digest=hashlib.sha256()
     if Path(path).is_dir():
+        archive = Path(path) / 'resources' / 'app.asar'
+        if archive.is_file() and archive.resolve().is_relative_to(Path(path).resolve()):
+            return fingerprint(archive)
         from .javascript import project_files
         for file in project_files(path):
             digest.update(file.relative_to(Path(path).resolve()).as_posix().encode('utf-8') + b'\0')

@@ -33,11 +33,16 @@ def inspect_image(path):
     except UnidentifiedImageError:
         return None
     with image:
-        if path.stat().st_size > MAX_FILE:
-            raise ValueError('Image exceeds the 64 MiB inspection limit')
-        data=path.read_bytes()
+        limited = path.stat().st_size > MAX_FILE
+        data = b'' if limited else path.read_bytes()
+        digest = hashlib.sha256()
+        with path.open('rb') as stream:
+            for chunk in iter(lambda: stream.read(1 << 20), b''):
+                digest.update(chunk)
         stat=path.stat()
         warnings=[]
+        if limited:
+            warnings.append("Full container inspection skipped above 64 MiB; dimensions, hash and header metadata remain available.")
         if image.format=='PNG':
             if image.width*image.height<=MAX_PIXELS:
                 try:image.load()  # PNG text may legally follow the IDAT stream.
@@ -45,7 +50,7 @@ def inspect_image(path):
             else:
                 warnings.append('Trailing PNG text decode skipped above the 16-megapixel limit; raw chunks remain available.')
         metadata={"format":image.format,"width":image.width,"height":image.height,"mode":image.mode,
-            "frames":getattr(image,'n_frames',1),"file_bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),
+            "frames":getattr(image,'n_frames',1),"file_bytes":stat.st_size,"sha256":digest.hexdigest(),
             "modified_utc":datetime.fromtimestamp(stat.st_mtime,timezone.utc).isoformat(),"image_info":readable(image.info)}
         for key in ('xmp','XML:com.adobe.xmp'):
             if key in image.info:
@@ -55,6 +60,9 @@ def inspect_image(path):
         def entry(name,payload,content_type=''):
             entries.append(ModuleEntry(name,Kind.RESOURCE,'image',payload=payload,size=len(payload),status=Status.EXTRACTED,content_type=content_type,origin_path=str(path.resolve())))
         entry(path.name,data,'image')
+        entries[-1].size = stat.st_size
+        if limited:
+            entries[-1].notes = 'Original image is file-backed; full container bytes were not loaded.'
         try:
             exif=image.getexif()
             metadata['EXIF']={ExifTags.TAGS.get(k,str(k)):readable(v) for k,v in exif.items()}
@@ -120,7 +128,7 @@ def inspect_image(path):
         report=json.dumps(metadata,ensure_ascii=False,indent=2).encode('utf-8')
         entry('Image metadata.json',report,'metadata')
         return 'Image '+str(image.format),entries,warnings,{'Dimensions':f'{image.width} × {image.height}',
-            'Image mode':image.mode,'SHA-256':metadata['sha256'],'File bytes':str(len(data)),
+            'Image mode':image.mode,'SHA-256':metadata['sha256'],'File bytes':str(stat.st_size),
             'Metadata coverage':'Recognized fields, original bytes and PNG/JPEG container records. Unknown formats and steganography may require further analysis.'}
 
 
@@ -145,3 +153,23 @@ def save_clean_png(payload, destination, description=''):
             options['pnginfo']=info
         with destination.open('xb') as stream:
             clean.save(stream,format='PNG',**options)
+
+
+def preview_image(source, crop=None):
+    """Decode in the CLI worker, never in the renderer; bound output and decode size."""
+    with Image.open(source) as image:
+        width, height = image.size
+        if width * height > 128_000_000:
+            return None, {'width': width, 'height': height, 'note': 'Preview skipped above the 128 MP decode budget. Header metadata and SHA-256 remain available.'}
+        if crop is not None:
+            left, top, right, bottom = crop
+            if not (0 <= left < right <= width and 0 <= top < bottom <= height):
+                raise ValueError('Crop must lie inside the original image')
+            image = image.crop(crop)
+        else:
+            image.draft('RGB', (2048, 2048))
+        image.thumbnail((2048, 2048), Image.Resampling.LANCZOS)
+        preview = ImageOps.exif_transpose(image).convert('RGBA')
+        output = io.BytesIO()
+        preview.save(output, format='PNG')
+        return output.getvalue(), {'width': width, 'height': height, 'preview_width': preview.width, 'preview_height': preview.height, 'downscaled': preview.size != (width, height)}

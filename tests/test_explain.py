@@ -141,3 +141,22 @@ class ExplanationTests(unittest.TestCase):
         self.assertIn('default_factory=',text)
         self.assertIn("item at integer 0 in variable 'UA_POOL'",text)
         self.assertFalse(any('Performs '+name in text for name in ['SETUP_ANNOTATIONS','STORE_SUBSCR','BINARY_SUBSCR','KW_NAMES']))
+
+
+class UnpackedCallTests(__import__('unittest').TestCase):
+    def test_star_args_and_keywords(self):
+        import dis
+        from kestrel.core.explain import explain_block
+        for source, keywords in [('fn(*args)',False),('fn(*args, **kwargs)',True)]:
+            text='\n'.join(explain_block(dis.get_instructions(compile(source,'fixture','exec'))))
+            self.assertIn('Calls fn with positional arguments unpacked from',text)
+            self.assertEqual('keyword arguments unpacked from' in text,keywords)
+            self.assertNotIn('inspect bytecode for the exact callable',text)
+
+    def test_pyarmor_marker_is_opaque_not_unknown_function(self):
+        from types import SimpleNamespace
+        from kestrel.core.explain import explain_block
+        instructions=[SimpleNamespace(opname='CALL_FUNCTION_EX',arg=0,argval=0)]
+        text='\n'.join(explain_block(instructions,["text '__pyarmor_enter_123__'","tuple containing protection metadata"]))
+        self.assertIn('opaque PyArmor protection hook',text)
+        self.assertIn('enters the protected function',text)

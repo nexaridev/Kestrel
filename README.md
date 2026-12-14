@@ -1,10 +1,21 @@
 # Kestrel
 
+The new [Electron IDE × IDA workbench](electron/README.md) has a blue/cyan
+interface, editable code tabs, interactive flow graphs and an `about:config`
+preferences tab. It uses the same Python analysis backend. Local Windows builds
+are under `dist/electron/Kestrel-win32-x64`; the published GitHub release is not
+replaced until a new release is uploaded. The classic PySide6 frontend remains
+available as a fallback.
+
+The native Python recovery engine is also available as the independent
+[`kestrel-bc-to-c.exe` command-line tool](docs/bytecode-tool.md), with source on
+stdout, JSON reports and no GUI dependency.
+
 ![Kestrel emblem](kestrel/ui/assets/kestrel.svg)
 
 A desktop static-analysis workbench by Nexaridev. Explore modules, inspect bytecode and resources, and recover readable code where the selected backend supports it.
 
-Development preview · Python 3.10+ · PySide6 desktop application
+Development preview · Electron/TypeScript frontend · Python analysis backend · classic PySide6 fallback
 
 ## Windows installation
 
@@ -27,7 +38,7 @@ Recovered code is approximate. Decompilation can lose names or control flow and 
 If pycdc marks output as incomplete, reports unsupported bytecode, or emits invalid Python syntax, Kestrel labels the module **Partial** and disables saving/building that reconstruction. The displayed source is still useful as a clue, but missing branches (including apparent `return None` paths) cannot be safely inferred from that output.
 Python recovery now starts with Kestrel's built-in bytecode-to-AST engine. It emits Python source, recompiles that source without executing it, and checks scope signatures, instructions, closures and exception tables against the original. Optional pycdc is a secondary backend when it recovers more verified scopes. Unsupported regions remain explicitly partial and read-only.
 
-The native engine also handles constant-list extension, ordinary `with` statements and large `for` loops whose branch targets use `EXTENDED_ARG`. Reversed tuple assignments are repaired only after bytecode comparison succeeds. Complex comprehensions, generators and some expression/exception shapes remain unsupported. A module can contain many verified functions while still being marked Partial overall.
+The native engine also handles constant-list extension, ordinary `with` statements and large `for` loops whose branch targets use `EXTENDED_ARG`. Reversed tuple assignments are repaired only after bytecode comparison succeeds. Python 3.12 synchronous list/set/dict comprehensions, nested synchronous generator expressions with supported filters, dictionary expansion, starred unpacking, slice assignment, shared boolean exits and terminal conditional expressions are also supported. Comprehension coverage is bounded; ordinary synchronous generators and supported `yield from` layouts are recovered; async code and some expression/exception shapes remain unsupported. A module can contain many verified functions while still being marked Partial overall.
 
 Flow graphs show one scope at a time; the searchable selector includes nested functions and methods. **Split long blocks** divides long Python blocks at source-line boundaries into readable display segments while retaining their original instructions and branch targets. Green continuation edges do not imply new branches. Turn it off for the original basic-block graph, or use `graph INPUT --module NAME --max-block-instructions 24` in the CLI. Long property values have a compact preview; double-click one for its full, selectable text. Container warnings are separate from per-module recovery diagnostics.
 
@@ -45,7 +56,7 @@ python -m kestrel
 
 In **Approx. Python**, use the **ENGINE** selector to choose **Kestrel** or **pycdc** explicitly. Each engine keeps its own cached result and source edits; switching back restores them. Late results from a previous engine cannot replace the selected engine's output. The selector is hidden for image/byte/graph views and original packaged source. The desktop defaults to Kestrel; CLI `--engine auto` retains automatic fallback.
 
-Native recovery supports common assignments, imports, arithmetic, calls, classes, methods, defaults, lambda closures, f-strings, branches, loops, chained comparison guards and supported try/except layouts. It requires bytecode matching the running Python interpreter and is currently regression-tested on Python 3.12. Generators, async code, complex comprehensions, with/finally and other unsupported layouts can remain partial. This is not universal Python-version or packager coverage.
+Native recovery supports common assignments, imports, arithmetic, calls, classes, methods, defaults, lambda closures, f-strings, branches, loops, chained comparison guards and supported try/except layouts. It requires bytecode matching the running Python interpreter and is currently regression-tested on Python 3.12. Async code, complex comprehensions, complex context-manager/finally layouts and other unsupported shapes can remain partial. This is not universal Python-version or packager coverage.
 
 Terminal `if`/`elif`/`else` arms whose bytecode ends in duplicated returns are handled without treating the false arm as unconditional code. Recovered text still must pass the bytecode comparison before being labeled complete.
 
@@ -362,3 +373,30 @@ These are static source/build readers. Missing source maps do not reveal origina
 **Help → Credits and licenses**, `kestrel-cli credits`, and [LICENSE.md](LICENSE.md) credit the upstream projects. Binary packages retain available distribution notices in `third_party_licenses` and upstream backend notices in `kestrel/licenses`. Kestrel's own code is licensed under [Apache License 2.0](LICENSE), Copyright 2026 Nexaridev. Third-party components retain their own licenses.
 
 The optional real-tool matrix is `python tests/integration_languages.py --output validation/NEW_FOLDER`. It compiles authored fixtures with MSVC/JDK, statically decompiles five complexity levels on native x86/x64 and Java releases 8/11/17/21/25, and checks a multi-class JAR. It does not execute those DLLs/classes. This is representative coverage, not a claim that every compiler, packager, architecture or obfuscator is supported.
+
+The [Python opcode audit](docs/python-opcode-support.md) inventories every opcode in the tested interpreter and records verified examples and remaining gaps. Reproduce it with `python scripts/audit_python_opcodes.py --json validation/opcode-audit.json --markdown docs/python-opcode-support.md`.
+
+## Exporting source and bytecode
+
+File → **Extract project to…** exports app/project Python source and available Lua source, preserves resources, and writes `kestrel-export.json`. Open the resulting folder in VS Code or another IDE. Partial Python scopes stay marked and include their bytecode; this is a recovered tree, not the original build project. Current Python editor buffers are exported as edited/unverified source.
+
+File → **Extract PYC / PYZ / Lua / LUAC to…** exports module `.pyc` files and original embedded `.pyz` archives, original `.lua` source, and complete original `.luac` chunks. Nested Lua prototypes are included in their parent chunk, not saved as invalid standalone files. PYC headers are reconstructed when the container only stores marshal payloads; unknown versions remain `.marshal`. Nothing is compiled or executed during bytecode export.
+
+```powershell
+kestrel-cli extract-project app.exe --directory recovered-project
+kestrel-cli extract-bytecode app.exe --directory original-bytecode
+kestrel-cli extract-project app.exe --directory with-libraries --include-dependencies
+```
+
+Existing destinations are refused; GUI exports choose a new folder. Dependency modules are excluded by default. The manifest records skipped dependencies, partial recovery and any member that could not be exported.
+
+## Stripping unused Python functions
+
+File → **Strip unused functions…** previews a conservative static cleanup. By default it removes unreachable private module-level functions, while retaining public entry points, methods, decorated functions, definition-time expressions and referenced callbacks. Enable the closed-script option to consider unreferenced public functions too. Dynamic lookup/`eval`/`exec` blocks removal. Python's dynamic behavior prevents a general guarantee that a function is never called.
+
+Apply the preview to an editable source buffer (undo is available), or save a separate stripped copy. This does not patch the executable. Methods and nested definitions are outside the removal scope.
+
+```powershell
+kestrel-cli strip-code recovered.py
+kestrel-cli strip-code recovered.py --closed-world --output stripped.py
+```

@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
                                QApplication, QSpinBox, QMenuBar, QScrollArea, QTabWidget, QSizeGrip, QSplitter, QStackedWidget, QTabBar, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 from ..core import pyc
+from .. import __version__
 from ..core.analysis import AnalysisWorker, RenderTask
 from ..core.build import (
     pyinstaller_arguments,
@@ -53,13 +54,15 @@ KIND_LABELS = {
     Kind.NATIVE: "Native extension",
     Kind.RESOURCE: "Resource",
 }
-COPYRIGHT = "Copyright (c) 2026 Nexaridev - Kestrel"
+COPYRIGHT = f"Copyright (c) 2026 Nexaridev - Kestrel v{__version__}"
 
 
 def available_modes(entry):
     modes = {'Hex / Bytes', 'Strings / Imports'}
     if entry.content_type == 'text' and Path(entry.name).suffix.lower() in ('.js','.mjs','.cjs','.jsx','.ts','.tsx'):
         modes.add('JavaScript / TS')
+    if entry.container == 'asar':
+        modes.add('Text / Code')
     if entry.payload:
         modes.add('Blob evidence')
     if entry.container == 'native-code':
@@ -87,7 +90,7 @@ def available_modes(entry):
         modes.add('Text / Code')
     elif entry.content_type == 'metadata':
         modes.add('Metadata')
-    elif entry.kind not in (Kind.NATIVE, Kind.RESOURCE):
+    elif entry.container != "asar" and entry.kind not in (Kind.NATIVE, Kind.RESOURCE):
         if entry.source is not None or entry.code is not None:
             modes.add('Approx. Python')
         if entry.code is not None:
@@ -198,6 +201,9 @@ class MainWindow(QMainWindow):
         file_menu.addAction('Advanced build from saved Python…', self.build_saved_python)
         file_menu.addSeparator()
         export_action = file_menu.addAction("Export selected bytes...")
+        file_menu.addAction('Extract project to…', lambda: self._extract_project('source'))
+        file_menu.addAction('Extract PYC / PYZ / Lua / LUAC to…', lambda: self._extract_project('bytecode'))
+        file_menu.addAction('Strip unused functions…', self._strip_unused_functions)
         export_action.triggered.connect(self.export_selected_bytes)
         image_export = file_menu.addAction("Save image with cleaned metadata...")
         image_export.triggered.connect(self._export_clean_image)
@@ -1464,6 +1470,38 @@ class MainWindow(QMainWindow):
             return
         if dialog.exec() and dialog.saved_path:
             self.status.setText(f'Saved edited metadata to {dialog.saved_path}.')
+
+    def _extract_project(self, mode):
+        if not self.loaded_result:
+            self.status.setText('Open a package first.')
+            return
+        parent = QFileDialog.getExistingDirectory(self, 'Extract project to' if mode=='source' else 'Extract PYC / PYZ / Lua / LUAC to')
+        if not parent:
+            return
+        from .project_export_dialog import ExportDialog
+        from ..core.project_export import member_path
+        base = member_path(Path(self.loaded_result.path).stem).name + ('-recovered' if mode=='source' else '-bytecode')
+        directory = Path(parent)/base
+        index = 2
+        while directory.exists():
+            directory = Path(parent)/(base+f'-{index}')
+            index += 1
+        options = {'mode':mode,'engine':self._recovery_engine,'sources':dict(self.source_buffers)}
+        dialog = ExportDialog(self.loaded_result,directory,options,self)
+        dialog.show()
+
+    def _strip_unused_functions(self):
+        if not self.current or self.mode.currentText() != 'Approx. Python':
+            self.status.setText('Choose a Python source view first.')
+            return
+        from .strip_dialog import StripDialog
+        dialog = StripDialog(self.view.toPlainText(),self._can_edit(),self)
+        if dialog.exec() and dialog.result_source is not None:
+            cursor=self.view.textCursor()
+            cursor.beginEditBlock()
+            cursor.select(QTextCursor.Document)
+            cursor.insertText(dialog.result_source)
+            cursor.endEditBlock()
 
     def export_selected_bytes(self) -> None:
         if self.current is None or not self.current.payload:

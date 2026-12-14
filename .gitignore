@@ -1,4 +1,6 @@
 .venv/
+node_modules/
+electron/dist-main/
 __pycache__/
 *.pyc
 build/
@@ -28,3 +30,8 @@ luac.out
 installer/bootstrapper/bin/
 installer/bootstrapper/obj/
 !installer/KestrelBundle.spec
+!installer/KestrelBytecode.spec
+
+.serena/
+
+*-preview-edited*.png

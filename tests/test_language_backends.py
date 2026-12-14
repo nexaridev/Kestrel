@@ -15,6 +15,29 @@ from kestrel.core.project import fingerprint, save, load
 
 
 class LanguageBackendTests(unittest.TestCase):
+    def test_ghidra_accepts_auto_loader_formats_and_raw_options(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / 'opaque.bin'; target.write_bytes(bytes.fromhex('b82a000000c3'))
+            commands = []
+            def export(command, timeout, directory, env):
+                commands.append(command)
+                output = Path(command[command.index('-postScript') + 2])
+                output.write_text(json.dumps({'functions': [{'name': 'entry', 'address': '1000', 'source': 'return 42;'}]}), encoding='utf-8')
+            with patch('kestrel.core.language_backends.backend', return_value=__file__), patch('kestrel.core.language_backends.run_tool', side_effect=export):
+                automatic = analyze_native(target)
+                raw = analyze_native(target, processor='x86:LE:64:default', base_address='0x1000')
+            self.assertEqual(automatic['import_mode'], 'auto')
+            self.assertNotIn('-loader', commands[0])
+            self.assertEqual(raw['import_mode'], 'raw')
+            self.assertIn('BinaryLoader', commands[1])
+            self.assertIn('KestrelRawEntry.java', commands[1])
+            self.assertIn('0x1000', commands[1])
+            self.assertFalse(raw['executed'])
+            self.assertEqual(target.read_bytes(), bytes.fromhex('b82a000000c3'))
+            for options in ({'base_address':'1000'}, {'processor':'-scriptPath evil'}, {'processor':'x86:LE:64:default','base_address':'../bad'}):
+                with self.subTest(options=options), self.assertRaises(ValueError):
+                    analyze_native(target, **options)
+
     def test_backend_diagnostics_keep_the_log_tail(self):
         import sys
         from kestrel.core.language_backends import run_tool

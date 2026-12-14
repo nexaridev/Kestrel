@@ -187,26 +187,87 @@ def normalize(data, runtime=None, rkey=None):
     except (EnvelopeError,RuntimeErrorProfile,MarshalError,ValueError,UnicodeError,struct.error,TypeError,IndexError) as exc:
         return {**report,'error_kind':'unsupported_format','unsupported_reason':str(exc)}
 
-def inspect_candidates(data, runtime=None, rkey=None):
-    """Inspect raw envelopes or literal payloads passed to __pyarmor__; no eval."""
-    if len(data) > MAX_INPUT:
-        return []
-    if SIGNATURE.fullmatch(data[:8]):
-        return [normalize(data,runtime,rkey)]
-    try:
-        tree = ast.parse(data.decode('utf-8-sig'))
-    except (UnicodeError, SyntaxError, ValueError, RecursionError):
-        return []
-    results = []
+def extract_payloads(data, python_version=None):
+    """Extract literal envelopes from source or marshal records, without exec."""
+    if len(data)>MAX_INPUT:return []
+    if SIGNATURE.fullmatch(data[:8]):return [(None,data)]
+    from .marshal_reader import Reader,MarshalError
+    version=version_from_magic(data[:4])
+    marshalled=data
+    if version!='Unknown':
+        from ..pyc import header_size
+        marshalled=data[header_size(data[:4]):]
+    else:version=python_version
+    if version and marshalled and (marshalled[0]&127)==ord('c') and b'__pyarmor__' in marshalled:
+        try:
+            reader=Reader(marshalled,version);reader.parse()
+            found=[]
+            for code in reader.codes:
+                names=code.fields['names'].value
+                if not any(n.value=='__pyarmor__' for n in names):continue
+                for const in code.fields['consts'].value:
+                    if const.kind=='s' and SIGNATURE.fullmatch(const.value[:8]):found.append((None,const.value))
+            return found[:32]
+        except (MarshalError,ValueError,TypeError,AttributeError):return []
+    try:tree=ast.parse(data.decode('utf-8-sig'))
+    except (UnicodeError,SyntaxError,ValueError,RecursionError):return []
+    found=[]
     for node in ast.walk(tree):
-        if len(results) >= 32:
-            break
-        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name) or node.func.id != '__pyarmor__':
-            continue
-        for arg in node.args:
-            if isinstance(arg, ast.Constant) and isinstance(arg.value, bytes) and SIGNATURE.fullmatch(arg.value[:8]):
-                results.append({'source_line': node.lineno, **normalize(arg.value,runtime,rkey)})
-    return results
+        if len(found)>=32:break
+        if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id=='__pyarmor__':
+            for arg in node.args:
+                if isinstance(arg,ast.Constant) and isinstance(arg.value,bytes) and SIGNATURE.fullmatch(arg.value[:8]):found.append((node.lineno,arg.value))
+    return found
+
+def inspect_candidates(data,runtime=None,rkey=None,python_version=None):
+    return [dict(normalize(blob,runtime,rkey),**({'source_line':line} if line else {})) for line,blob in extract_payloads(data,python_version)]
+
+def serial_report(report):
+    result={k:v for k,v in report.items() if k!='pyc'}
+    if 'functions' in result:result['functions']=[{k:v for k,v in f.items() if k!='segment_hex'} for f in result['functions']]
+    return result
+
+def normalize_entries(entries):
+    """Resolve runtimes from extracted archive entries before decompilation."""
+    import hashlib,json
+    from ..models import ModuleEntry,Kind,Status
+    originals=list(entries);extra=[];summaries=[]
+    for entry in originals:
+        if entry.kind in (Kind.RESOURCE,Kind.NATIVE) or entry.evidence.get('pyarmor'):continue
+        raw=entry.source.encode('utf-8') if entry.source is not None else entry.payload
+        payloads=extract_payloads(raw,entry.python_version)
+        if not payloads:continue
+        reports=[]
+        for _,blob in payloads:
+            identifier=blob[2:8].decode('ascii')
+            suffix='pyarmor_runtime_'+identifier+'/pyarmor_runtime.pyd'
+            runtimes=[e for e in originals if e.name.replace('\\','/').endswith(suffix)]
+            keys=[e for e in originals if e.name.replace('\\','/').split('/')[-1]=='pyarmor.rkey']
+            report=normalize(blob,runtimes[0].payload if len(runtimes)==1 else None,keys[0].payload if len(keys)==1 else None)
+            if len(runtimes)==1:report['runtime_entry']=runtimes[0].name
+            reports.append(report)
+        report=reports[0]
+        if len(reports)!=1:report={**report,'partial':True,'pyc':None,'unsupported_reason':'Multiple PyArmor payloads in one wrapper are not normalized automatically.'}
+        receipt=serial_report(report)
+        wrapper_name=entry.name+'.pyarmor-wrapper.marshal'
+        extra.append(ModuleEntry(wrapper_name,Kind.RESOURCE,'pyarmor-original',payload=raw,size=len(raw),content_type='pyarmor-wrapper',status=Status.EXTRACTED,provenance={'module':entry.name,'container':entry.container}))
+        receipt['wrapper_entry']=wrapper_name
+        receipt['original_wrapper_sha256']=hashlib.sha256(raw).hexdigest()
+        entry.evidence['pyarmor']=receipt
+        entry.provenance['protector']='PyArmor'
+        entry.provenance['normalization']='partial' if report['partial'] else 'decoded'
+        if report['pyc'] is not None and not report['partial']:
+            entry.payload=report['pyc'][16:];entry.pyc_magic=report['pyc'][:4]
+            entry.size=len(entry.payload);entry.code=None;entry.source=None
+            entry.status=Status.BYTECODE_ONLY;entry.confidence='normalized'
+            entry.notes='PyArmor payload decoded statically; opaque protection hooks remain. Original wrapper preserved in Resources.'
+        else:
+            entry.status=Status.PARTIAL;entry.notes='PyArmor normalization incomplete: '+str(report.get('unsupported_reason'))
+        text=json.dumps(receipt,ensure_ascii=False,indent=2).encode('utf-8')
+        extra.append(ModuleEntry(entry.name+'.pyarmor-normalization.json',Kind.RESOURCE,'pyarmor-analysis',payload=text,size=len(text),content_type='metadata',status=Status.EXTRACTED))
+        summaries.append({'module':entry.name,'container':entry.container,**receipt})
+    entries.extend(extra)
+    return summaries
 
 
 def normalize_file(path, runtime_path=None, rkey_path=None):
@@ -231,7 +292,7 @@ def inspect_file(path):
     import json
     from ..models import ModuleEntry,Kind,Status
     path=Path(path)
-    if path.suffix.lower() not in ('.py','.bin'):return None
+    if path.suffix.lower() not in ('.py','.pyc','.bin'):return None
     reports=normalize_file(path)
     if not reports:return None
     entries=[];warnings=[];version='Unknown'
@@ -239,11 +300,11 @@ def inspect_file(path):
         version=report.get('envelope',{}).get('python_version',version)
         pyc=report.get('pyc')
         if pyc is not None:
-            entries.append(ModuleEntry(path.stem+(f'_{index}' if index else ''),Kind.ENTRYPOINT,'pyarmor',payload=pyc[16:],pyc_magic=pyc[:4],size=len(pyc),status=Status.BYTECODE_ONLY,python_version=version,origin_path=str(path.resolve()),evidence={'normalization':{'opaque_ir':report.get('opaque_ir',[]),'validation_dword_matches':True}},notes='Static normalization; opaque enter/exit calls are retained. Not executed.'))
+            entries.append(ModuleEntry(path.stem+(f'_{index}' if index else ''),Kind.ENTRYPOINT,'pyarmor',payload=pyc[16:],pyc_magic=pyc[:4],size=len(pyc),status=Status.BYTECODE_ONLY,python_version=version,origin_path=str(path.resolve()),provenance={'protector':'PyArmor','normalization':'decoded'},evidence={'pyarmor':serial_report(report),'normalization':{'opaque_ir':report.get('opaque_ir',[]),'validation_dword_matches':True}},notes='Static normalization; opaque enter/exit calls are retained. Not executed.'))
         else:
             warnings.append(report.get('unsupported_reason','PyArmor normalization incomplete'))
         serial={key:value for key,value in report.items() if key!='pyc'}
         for function in serial.get('functions',[]):function.pop('segment_hex',None)
         payload=json.dumps(serial,ensure_ascii=False,indent=2).encode('utf-8')
         entries.append(ModuleEntry(f'PyArmor normalization {index+1}.json',Kind.RESOURCE,'pyarmor',payload=payload,size=len(payload),content_type='metadata',status=Status.EXTRACTED))
-    return 'PyArmor Python',entries,warnings,{'Detected Python':version,'Normalization':'partial' if warnings else 'decoded; protection calls remain opaque','Execution':'Input and runtime not executed'}
+    return 'PyArmor Python',entries,warnings,{'Protector':'PyArmor','Detected Python':version,'Normalization':'partial' if warnings else 'decoded; protection calls remain opaque','Execution':'Input and runtime not executed'}

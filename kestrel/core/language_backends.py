@@ -13,6 +13,8 @@ from .models import Kind, ModuleEntry, Status
 from .project import fingerprint
 
 RELEASES = {
+    'jadx': ('https://github.com/skylot/jadx/releases/download/v1.5.7/jadx-1.5.7.zip',
+             '1755e4242ade71a077438723689f404079592ec7764a3a0572f98fef94ebcbf3', 80 << 20),
     'cfr': ('https://github.com/leibnitz27/cfr/releases/download/0.152/cfr-0.152.jar',
             'f686e8f3ded377d7bc87d216a90e9e9512df4156e75b06c655a16648ae8765b2', 3 << 20),
     'ghidra': ('https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip',
@@ -29,7 +31,9 @@ def backend(name):
     roots = [Path(configured)] if configured else []
     roots += [tool_root() / name, Path(__file__).resolve().parents[2] / 'tools' / name]
     for root in roots:
-        if name == 'cfr':
+        if name == 'jadx':
+            candidates = [root] if root.is_file() else sorted(root.glob('lib/jadx*.jar'))
+        elif name == 'cfr':
             candidates = [root] if root.is_file() else sorted(root.glob('cfr*.jar'))
         else:
             filename = 'analyzeHeadless.bat' if os.name == 'nt' else 'analyzeHeadless'
@@ -144,12 +148,16 @@ def run_tool(command, timeout, directory, env=None):
     return text
 
 
-def analyze_native(path, function=None, max_functions=200, timeout=180):
+def analyze_native(path, function=None, max_functions=200, timeout=180, *, processor=None, base_address=None):
     path = Path(path).resolve()
-    if format_kind(path) not in ('PE', 'ELF', 'Mach-O'):
-        raise ValueError('Ghidra input must be a recognized PE, ELF or Mach-O file')
-    if path.stat().st_size > 64 << 20 or not 1 <= max_functions <= 1000 or not 30 <= timeout <= 600:
-        raise ValueError('Native analysis limits: 64 MiB, 1–1000 functions, 30–600 seconds')
+    if processor is not None and not re.fullmatch(r'[A-Za-z0-9_+.:-]{1,128}', processor):
+        raise ValueError('Use a Ghidra processor language ID, for example x86:LE:64:default')
+    if base_address is not None and processor is None:
+        raise ValueError('A raw base address requires an explicit processor')
+    if base_address is not None and not re.fullmatch(r'(?:0x)?[0-9a-fA-F]{1,16}', str(base_address)):
+        raise ValueError('Raw base address must be a hexadecimal address up to 64 bits')
+    if max_functions < 1 or timeout < 1:
+        raise ValueError('Function count and timeout must be positive')
     executable = backend('ghidra')
     if not executable:
         raise ValueError('Install Ghidra with backends install --backend ghidra, or configure KESTREL_GHIDRA')
@@ -171,6 +179,11 @@ def analyze_native(path, function=None, max_functions=200, timeout=180):
             '-analysisTimeoutPerFile', str(analysis_budget), '-max-cpu', '2',
             '-scriptPath', str(scripts), '-postScript', 'KestrelExport.java', str(output),
             str(max_functions), function.removeprefix('0x') if function else 'all', str(export_budget)]
+        if processor:
+            address = str(base_address or '0').removeprefix('0x')
+            command.extend(['-loader', 'BinaryLoader', '-processor', processor,
+                            '-loader-baseAddr', '0x' + address,
+                            '-preScript', 'KestrelRawEntry.java', address])
         env = dict(os.environ)
         if not env.get('JAVA_HOME') and java():
             env['JAVA_HOME'] = str(Path(java()).parent.parent)
@@ -185,7 +198,7 @@ def analyze_native(path, function=None, max_functions=200, timeout=180):
     if function and not report.get('functions'):
         raise ValueError('No function starts at the selected address')
     report.update(input=str(path), sha256=before, backend='Ghidra', executed=False,
-        confidence='guessed', limits='C-like reconstruction; types, names and function boundaries may be inferred. Analysis and export are time-bounded and can be incomplete. Analysis-only aliases do not patch the executable.')
+        confidence='guessed', import_mode='raw' if processor else 'auto', processor_override=processor, base_address=base_address, limits='C-like reconstruction; types, names and function boundaries may be inferred. Analysis and export are time-bounded and can be incomplete. Analysis-only aliases do not patch the executable.')
     return report
 
 
@@ -276,6 +289,9 @@ def report_entries(report, aliases=None, workspace_state=None):
 def inspect_language(path):
     if not Path(path).is_file():
         return None
+    if Path(path).suffix.lower() in ('.apk', '.dex'):
+        from .android import inspect_android
+        return inspect_android(path)
     kind = format_kind(path)
     if kind not in ('JVM class', 'JVM JAR', 'ELF', 'Mach-O'):
         return None

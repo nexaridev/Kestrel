@@ -83,7 +83,7 @@ class CArchive:
         )
 
     # --- parsing ------------------------------------------------------
-    def load(self) -> list[ModuleEntry]:
+    def load(self, *, expand_pyz: bool = True) -> list[ModuleEntry]:
         toc_off, toc_len = self._cookie[2], self._cookie[3]
         self._f.seek(self._start + toc_off)
         toc = self._f.read(toc_len)
@@ -111,6 +111,10 @@ class CArchive:
 
             if code in ("z", "s", "m"):
                 if name.lower().endswith(".pyz"):
+                    if not expand_pyz:
+                        entries.append(ModuleEntry(name=name,kind=Kind.RESOURCE,container='archive',
+                                                   typecode=code,payload=payload,size=len(payload)))
+                        continue
                     try:
                         entries.extend(pyz.parse(payload, self.warnings))
                     except Exception as exc:      # noqa: BLE001

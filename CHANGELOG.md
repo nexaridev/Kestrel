@@ -1,6 +1,30 @@
 # Changelog
 
+## 0.2.5
+
+- Add the Electron IDE workspace, persistent analysis annotations, source comparisons, and expanded preferences.
+- Improve Python recovery while retaining strict bytecode verification.
+- Add APK/DEX inspection, ASAR and archive extraction, PAK resources, and large-image previews.
+- Add native Windows console launchers for Network Hound tools and an English DBHound interface.
+- Package network-tool dependencies with the installer and preserve their license notices.
+
+## 0.2.3
+
+- Fix duplicate cached editor DOM, separate per-file panel results, single-line selection visibility, and dark native dropdown menus.
+- Add command-console build presets, 66 evidence-based static risk indicators, and expanded advanced preferences.
+- Add about:engines, about:diagnostics, about:support and about:kestrel pages with real environment and session data.
+- Normalize supported PyArmor payloads inside PyInstaller archives, preserve original wrappers, detect the protector and distinguish analysis-only source from verified recovery.
+
 ## Unreleased
+
+- Improve iterator cleanup on loop exits, context-manager returns, split try/with regions, raising handlers, synchronous generators/yield-from, tuple assignment order, global/nonlocal writes and single-expression f-strings.
+
+- Export IDE-readable source trees, PYC/PYZ and Lua/LUAC with per-member reports through the GUI and CLI; preview conservative unused-function stripping and save separate copies.
+
+- Add an exhaustive local Python opcode inventory and executable parity audit, including Kestrel itself; identify recovery failures by opcode/offset and first verification differences.
+- Support large dictionary literals, dictionary expansion, slice assignment, deletions, starred unpacking and more nested/filtered comprehensions; preserve future annotations and saved comprehension locals.
+
+- Recover Python 3.12 local list comprehensions, single-iterator generator expressions, shared boolean branch exits, terminal conditional calls/lambdas and duplicated continuations; retain strict bytecode verification.
 
 ## 0.2.1
 

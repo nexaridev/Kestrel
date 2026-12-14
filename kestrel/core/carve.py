@@ -104,7 +104,9 @@ def inspect_bin(path):
         message = ('No supported embedded files were found. This binary may use a custom archive format, compression, '
                    'or encryption. Random strings are not recovered source code. Raw bytes remain available for inspection.')
         entries.append(asset_entry('Inspection report.txt', message.encode(), 'bin'))
-    raw = asset_entry('Raw binary',data,'bin',str(Path(path).resolve()))
+    if warnings and Path(path).stat().st_size > LIMIT and Path(path).stat().st_size <= 512 << 20:
+        data = Path(path).read_bytes()
+    raw = asset_entry('Raw binary',data,'bin',str(Path(path).resolve()),measure=len(data)<=LIMIT)
     raw.content_type = 'blob'
     raw.provenance = {'source_file':str(Path(path).resolve()),'offset':0,'length':len(data),'offset_basis':'original file bytes'}
     entries.append(raw)

@@ -11,6 +11,40 @@ from kestrel.core.project import save, load
 
 
 class JavaScriptTests(unittest.TestCase):
+    def test_large_asar_and_text_pages(self):
+        from kestrel.cli_workbench import text_page
+        from kestrel.core.project_export import export_project
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'resources').mkdir()
+            size = (64 << 20) + 4
+            members = {str(i): {'offset': '0', 'size': 0} for i in range(2001)}
+            members['story file.ks'] = {'size': size, 'offset': '0'}
+            members['index.js'] = {'size': 3, 'offset': str(size)}
+            header = json.dumps({'files': members}).encode()
+            header += b' ' * (-len(header) % 4)
+            with (root / 'resources/app.asar').open('wb') as f:
+                f.write(struct.pack('<4I', 4, 8 + len(header), 4 + len(header), len(header)))
+                f.write(header)
+                f.seek(size - 4, 1)
+                f.write(b'LASTx=1')
+            result = analyze(str(root))
+            self.assertFalse(result.error)
+            self.assertEqual(result.entries[0].name, 'index.js')
+            self.assertEqual(len(result.entries), 2003)
+            self.assertEqual(text_page(result.entries[-1].payload, 256)['text'], 'LAST')
+            result.entries = [result.entries[0], result.entries[-1]]
+            export_project(result, root / 'out')
+            self.assertEqual((root/'out/app/story file.ks').stat().st_size, size)
+            self.assertEqual((root/'out/app/index.js').read_bytes(), b'x=1')
+
+    def test_text_pages_keep_utf8_characters(self):
+        from kestrel.cli_workbench import text_page
+        raw = b'a' * (262144 - 1) + '猫é'.encode()
+        self.assertEqual(text_page(raw, 0)['text'] + text_page(raw, 1)['text'], raw.decode())
+        with self.assertRaises(ValueError):
+            text_page(raw, -1)
+
     def test_node_next_project_sources_maps_and_hash_bound_state(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

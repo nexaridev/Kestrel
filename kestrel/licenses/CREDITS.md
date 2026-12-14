@@ -40,3 +40,7 @@ The full terms are in the root LICENSE; attribution is in NOTICE. Third-party
 components retain their separate terms listed above.
 
 Node.js, Next.js, Electron ASAR and ECMA-426 source maps are input formats/frameworks inspected by Kestrel. Their format documentation is credited to the Node.js project, Vercel/Next.js contributors, Electron contributors and Ecma TC39. Kestrel does not bundle the Node.js/Next.js runtimes or claim their implementations as its own.
+
+JADX (https://github.com/skylot/jadx), Apache License 2.0, is an optional external tool for Android Java recovery and Smali disassembly. Its distribution includes the Android smali project.
+
+Network Hound includes separately licensed Python (PSF License), sqlmap (GPLv2), XSStrike (GPLv3), subfinder and naabu (MIT). Original licenses and Python dependency metadata are retained in tools/network. DBHound is supplied by the Kestrel project owner and adapted for a bundled Python runtime. Nmap is not redistributed and uses its official installer.

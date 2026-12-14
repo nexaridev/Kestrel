@@ -22,7 +22,7 @@ public sealed class InstallerEngine
     private readonly bool integrate;
     private static readonly JsonSerializerOptions JsonOptions=new() { PropertyNameCaseInsensitive=true, WriteIndented=true };
     private static readonly HttpClient Http=new(new HttpClientHandler { AllowAutoRedirect=true }) { Timeout=TimeSpan.FromMinutes(10) };
-    static InstallerEngine() { Http.DefaultRequestHeaders.UserAgent.ParseAdd("KestrelSetup/0.2.2"); }
+    static InstallerEngine() { Http.DefaultRequestHeaders.UserAgent.ParseAdd("KestrelSetup/0.2.5"); }
 
     public InstallerEngine(string? root=null, bool integrate=true)
     {
@@ -108,6 +108,9 @@ public sealed class InstallerEngine
             AtomicText(Path.Combine(Root,"kestrel-cli.cmd"),Shim(relative,"kestrel-cli.exe"));
             AtomicText(Path.Combine(Root,"kestrel-mcp.cmd"),Shim(relative,"kestrel-mcp.exe"));
             AtomicText(Path.Combine(Root,"kestrel.cmd"),Shim(relative,"Kestrel.exe"));
+            bool networkReady=File.Exists(Path.Combine(destination,"tools","network","python","python.exe"))
+                &&File.Exists(Path.Combine(destination,"tools","network","dbhound","dbhound2.py"));
+            AtomicText(Path.Combine(Root,"network-tools.json"),JsonSerializer.Serialize(new { installed=networkReady, directory=Path.Combine(destination,"tools","network"), nmap="Optional official installer", version },JsonOptions));
             var state=new InstalledState(version,relative,sha,packages,pathAdded,options.DesktopShortcut);
             if(integrate)
             {
@@ -127,7 +130,7 @@ public sealed class InstallerEngine
             }
             AtomicText(Path.Combine(Root,"license-acceptance.json"),JsonSerializer.Serialize(new { license=InstallerLicense.Id,sha256=InstallerLicense.Sha256,copyright=InstallerLicense.Copyright,accepted_at=DateTimeOffset.UtcNow,version },JsonOptions));
             AtomicText(Path.Combine(Root,"install-state.json"),JsonSerializer.Serialize(state,JsonOptions));
-            progress?.Report(new(100,"Installed. Open a new terminal to use kestrel-cli."));
+            progress?.Report(new(100,"Installed. Network Hound tools are included. Nmap uses its official installer."));
             return state;
         }
         catch

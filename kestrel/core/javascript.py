@@ -7,11 +7,12 @@ import base64
 import hashlib
 import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import struct
 
 from .assets import asset_entry
+from .models import Kind
 
 SOURCE_SUFFIXES = {'.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.json', '.map', '.css', '.html', '.svg',
                    '.png', '.jpg', '.jpeg', '.webp', '.gif', '.ico', '.woff', '.woff2', '.ttf', '.wasm'}
@@ -117,8 +118,9 @@ def text_entries(path, root=None):
 
 def inspect_asar(path):
     path = Path(path)
-    if path.stat().st_size > 256 << 20:
-        raise ValueError('ASAR exceeds 256 MiB')
+    if path.stat().st_size > 512 << 20:
+        raise ValueError('ASAR exceeds 512 MiB')
+    origin = str(path.resolve())
     with path.open('rb') as stream:
         raw = stream.read(16)
         if len(raw) != 16:
@@ -136,7 +138,7 @@ def inspect_asar(path):
             if not isinstance(node, dict) or depth > 32:
                 raise ValueError('Invalid or deeply nested ASAR directory')
             for name, record in node.items():
-                if not isinstance(name, str) or name in ('.', '..') or any(c in name for c in '/\\:\0') or not isinstance(record, dict):
+                if not isinstance(name, str) or not name or name.endswith((' ', '.')) or PureWindowsPath(name).is_reserved() or any(ord(c)<32 or c in '<>"|?*' for c in name) or name in ('.', '..') or any(c in name for c in '/\\:\0') or not isinstance(record, dict):
                     raise ValueError('Invalid ASAR member name')
                 name = prefix + name
                 if 'files' in record:
@@ -146,15 +148,20 @@ def inspect_asar(path):
                 else:
                     offset, length = int(record['offset']), int(record['size'])
                     total += length
-                    if offset < 0 or length < 0 or length > 16 << 20 or base + offset + length > size or total > LIMIT or len(entries) >= 2000:
+                    if offset < 0 or length < 0 or base + offset + length > size or total > 512 << 20 or len(entries) >= 20000:
                         raise ValueError('ASAR member range or expansion exceeds limits')
                     stream.seek(base + offset)
                     data = stream.read(length)
                     if len(data) != length:
                         raise ValueError('ASAR changed while reading')
-                    entry = asset_entry(name, data, 'asar', str(path.resolve()))
+                    entry = asset_entry(name, data, 'asar', origin, measure=False)
+                    entry.container = 'asar'
+                    if name.startswith('node_modules/'):
+                        entry.kind = Kind.THIRD_PARTY
+                    elif entry.source is not None:
+                        entry.kind = Kind.USER_MODULE
                     entry.confidence = 'verified'
-                    entry.provenance = {'source_file': str(path.resolve()), 'archive_entry': name,
+                    entry.provenance = {'source_file': origin, 'archive_entry': name,
                                         'file_offset': base + offset, 'length': length}
                     integrity = record.get('integrity', {})
                     if integrity.get('algorithm') == 'SHA256' and hashlib.sha256(data).hexdigest() != integrity.get('hash'):
@@ -162,8 +169,24 @@ def inspect_asar(path):
                         warnings.append('ASAR integrity mismatch: ' + name)
                     entries.append(entry)
                     if name.endswith('.map'):
-                        entries.extend(source_map_entries(json.loads(data), str(path.resolve()), name))
+                        try:
+                            entries.extend(source_map_entries(json.loads(data), origin, name))
+                        except (ValueError, UnicodeError, RecursionError):
+                            warnings.append('Unreadable source map: ' + name)
         visit(header.get('files'))
+        main = 'index.js'
+        manifest = next((e for e in entries if e.name == 'package.json'), None)
+        if manifest and manifest.source:
+            try:
+                info = json.loads(manifest.source)
+                if isinstance(info, dict) and isinstance(info.get('main'), str):
+                    main = info['main'].removeprefix('./')
+            except (ValueError, RecursionError):
+                warnings.append('Unreadable package.json')
+        for entry in entries:
+            if entry.name == main and entry.container == 'asar':
+                entry.kind = Kind.ENTRYPOINT
+        entries.sort(key=lambda e: e.kind != Kind.ENTRYPOINT)
     return 'Electron ASAR', entries, warnings, {'Inspection': 'Packed original files; links and external unpacked files are not followed; no JavaScript executed'}
 
 
@@ -173,6 +196,10 @@ def inspect_javascript(path):
         return None
     if path.suffix.lower() == '.asar' and path.is_file():
         return inspect_asar(path)
+    if path.is_dir():
+        archive = path / 'resources' / 'app.asar'
+        if archive.is_file() and archive.resolve().is_relative_to(path.resolve()):
+            return inspect_asar(archive)
     if path.is_dir() or path.name == 'package.json':
         root = path.resolve() if path.is_dir() else path.parent.resolve()
         manifest = root / 'package.json'

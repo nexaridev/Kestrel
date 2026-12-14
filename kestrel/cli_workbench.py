@@ -10,11 +10,12 @@ import subprocess
 import sys
 import tokenize
 
-COMMANDS = {'deobfuscate','native-session','patch-native','credits','decompile-native','decompile-jvm','rename-native','capabilities','instructions','views','view','export','export-all','image-preview','audio-play',
+COMMANDS = {'unpack','analysis-graph','rename-source','risk-scan','deobfuscate','extract-project','extract-bytecode','strip-code','native-session','patch-native','credits','decompile-native','decompile-jvm','decompile-apk','apk-info','rename-native','capabilities','instructions','views','view','export','export-all','image-preview','audio-play',
     'base64','metadata','values','edit-values','build','project','scratchpad','functions','search','xref',
     'sandbox','backends','mcp','gui'}
 
 ACTION_MAP = {
+    'static malware risk indicators':'risk-scan',
     'open / file info / protector detection':'inspect, detect', 'hex / blob histogram / provenance':'hex, evidence',
     'source / bytecode / strings / reports / engine selection':'views, view, decompile, decompile-managed',
     'functions / references / find':'functions, search, xref', 'flow / plain English / native call graph / SVG':'graph, view --mode graph',
@@ -31,8 +32,19 @@ ACTION_MAP = {
 
 
 def configure(commands):
+    p=commands.add_parser('analysis-graph');p.add_argument('path')
+    p=commands.add_parser('rename-source');p.add_argument('path');p.add_argument('--old',required=True);p.add_argument('--new',required=True)
+    p=commands.add_parser('risk-scan',help='Static behavioral indicators with evidence; never runs the target')
+    p.add_argument('path');p.add_argument('--max-mib',type=int,default=64);p.add_argument('--max-findings',type=int,default=150);p.add_argument('--include-dependencies',action='store_true')
     p=commands.add_parser('deobfuscate',help='Static obfuscator markers and bounded literal codec decoding')
     p.add_argument('path');p.add_argument('--module');p.add_argument('--container');p.add_argument('--runtime');p.add_argument('--rkey');p.add_argument('--output')
+    for name in ('extract-project','extract-bytecode'):
+        p=commands.add_parser(name,help='Extract recovered source for an IDE' if name=='extract-project' else 'Extract original PYC / PYZ / Lua / LUAC')
+        p.add_argument('path');p.add_argument('--directory',required=True)
+        p.add_argument('--include-dependencies',action='store_true')
+        p.add_argument('--engine',choices=['native','auto','pycdc'],default='native')
+    p=commands.add_parser('strip-code',help='Preview unreachable module-level Python functions; never edits an EXE')
+    p.add_argument('path');p.add_argument('--output');p.add_argument('--closed-world',action='store_true')
     p = commands.add_parser('native-session', help='Persistent native analysis, batch edits, xrefs, SSA traces and call reachability')
     p.add_argument('action', choices=['create','show','batch','undo','redo','xrefs','trace','calls','callgraph','search'])
     p.add_argument('path'); p.add_argument('--report'); p.add_argument('--function'); p.add_argument('--symbol'); p.add_argument('--query')
@@ -45,6 +57,11 @@ def configure(commands):
     p.add_argument('--project', help='Optional analysis names/type projections used in edited source')
     p.add_argument('--output', help='New binary; omit to preview the byte patch only')
 
+    u=commands.add_parser('unpack');u.add_argument('path');u.add_argument('--directory',required=True)
+    commands.add_parser('apk-info').add_argument('path')
+    p=commands.add_parser('decompile-apk')
+    p.add_argument('path')
+    p.add_argument('--directory', required=True)
     for name in ('decompile-native', 'decompile-jvm'):
         p = commands.add_parser(name)
         p.add_argument('path'); p.add_argument('--output')
@@ -52,6 +69,8 @@ def configure(commands):
             p.add_argument('--function'); p.add_argument('--max-functions', type=int, default=200)
             p.add_argument('--timeout', type=int, default=180)
             p.add_argument('--project')
+            p.add_argument('--processor', help='Ghidra language ID: force raw binary import')
+            p.add_argument('--base-address', help='Hexadecimal raw load/entry address; default 0')
     p = commands.add_parser('rename-native')
     p.add_argument('path', help='Saved analysis project')
     p.add_argument('--function', required=True); p.add_argument('--old', required=True)
@@ -69,10 +88,12 @@ def configure(commands):
             p.add_argument('--output',required=True)
         if name=='export-all':p.add_argument('--directory',required=True)
         if name=='view':
+            p.add_argument('--text-page',type=int,help='Zero-based 256 KiB UTF-8 preview page')
             p.add_argument('--mode',default='source',choices=['source','approx','bytecode','lua','lua-bytecode','text','strings','hex','metadata','blob','detection','graph','image','audio','csharp','cil','pseudocode','java','javascript'])
             p.add_argument('--engine',default='native',choices=['auto','native','pycdc']);p.add_argument('--output');p.add_argument('--scope',default='<module>')
+        if name=='image-preview':p.add_argument('--crop',nargs=4,type=int,metavar=('LEFT','TOP','RIGHT','BOTTOM'))
         if name=='audio-play':p.add_argument('--seconds',type=int,default=30)
-        if name in ('search','xref'):p.add_argument('query')
+        if name in ('search','xref'):p.add_argument('query');p.add_argument('--decompiled',action='store_true',help='Also search recovered Python text; may be slow across many modules')
     p=commands.add_parser('base64');p.add_argument('text',nargs='?');p.add_argument('--input');p.add_argument('--output');p.add_argument('--strict-padding',action='store_true')
     p=commands.add_parser('metadata');p.add_argument('action',choices=['show','edit','clean']);p.add_argument('path');p.add_argument('--module');p.add_argument('--container');p.add_argument('--fields');p.add_argument('--output')
     for name in ('values','edit-values'):
@@ -82,7 +103,7 @@ def configure(commands):
     p=commands.add_parser('project');p.add_argument('action',choices=['create','read','update']);p.add_argument('path');p.add_argument('--input');p.add_argument('--state');p.add_argument('--output')
     p=commands.add_parser('scratchpad');p.add_argument('hex');p.add_argument('--output')
     p=commands.add_parser('sandbox');p.add_argument('action',choices=['prepare','run','report','status']);p.add_argument('path',nargs='?');p.add_argument('--directory');p.add_argument('--duration',type=int,default=30)
-    p=commands.add_parser('backends');p.add_argument('action',choices=['status','install']);p.add_argument('--backend',choices=['die','unluac','ghidra','cfr']);p.add_argument('--directory')
+    p=commands.add_parser('backends');p.add_argument('action',choices=['status','install']);p.add_argument('--backend',choices=['die','unluac','ghidra','cfr','jadx']);p.add_argument('--directory')
     p=commands.add_parser('mcp');p.add_argument('--root',required=True)
     p=commands.add_parser('gui');p.add_argument('path',nargs='?')
 
@@ -154,25 +175,65 @@ def graph_svg(entry,path,scope='<module>'):
 
 def run(args):
     c=args.command
+    if c=='unpack':
+        from .core.unpack import unpack
+        return unpack(args.path,args.directory)
+    if c == 'apk-info':
+        from .core.android import inspect_android
+        kind, entries, warnings, properties = inspect_android(args.path)
+        return {'format':kind, 'warnings':warnings, 'properties':properties,
+                'manifest':next((json.loads(e.payload) for e in entries if e.container=='apk-report'),None)}
+    if c == 'decompile-apk':
+        from .core.android import decompile_android
+        return decompile_android(args.path, args.directory)
+    if c == 'analysis-graph':
+        from .core.analysis_index import call_graph
+        result=load(args.path)
+        from .cli import compatible_code
+        skipped=[]
+        for entry in result.entries:
+            if getattr(entry.kind,'value',entry.kind) in ('entrypoint','user') and entry.code is None:
+                try:entry.code=compatible_code(entry)
+                except (ValueError,TypeError,EOFError,SyntaxError) as exc:skipped.append({'module':entry.name,'reason':str(exc)})
+        return {**call_graph(result),'skipped_modules':skipped}
+    if c == 'rename-source':
+        from .core.refinements import rename_source
+        with tokenize.open(args.path) as stream:return rename_source(stream.read(),args.old,args.new)
+    if c == 'risk-scan':
+        from .core.risk_scan import scan
+        return scan(load(args.path),max_bytes=args.max_mib*1024*1024,max_findings=args.max_findings,include_dependencies=args.include_dependencies)
     if c == 'deobfuscate':
         from .core.obfuscation import inspect_obfuscation
-        if args.module:
-            data = member(load(args.path), args.module, args.container).payload
-        else:
-            with open(args.path, 'rb') as stream:
-                data=stream.read((8 << 20)+1)
+        from .core.normalize.pyarmor import normalize_file
+        if args.module or Path(args.path).suffix.lower() in ('.exe','.pyz','.zip','.pyzw'):
+            result=load(args.path)
+            selected=[member(result,args.module,args.container)] if args.module else result.entries
+            protected=[entry for entry in selected if entry.evidence.get('pyarmor')]
+            if protected:
+                reports=[]
+                for entry in protected:
+                    report=dict(entry.evidence['pyarmor'])
+                    report['module']=entry.name;report['container']=entry.container
+                    if args.output:
+                        if len(protected)!=1:raise ValueError('Select one archive module for normalized PYC export')
+                        if report['partial']:report['output_skipped']='Protected payload remains incomplete'
+                        else:report['output']=write_new(args.output,entry.pyc_magic+bytes(12)+entry.payload)
+                    reports.append(report)
+                return {'plugins':[{'plugin':'pyarmor','status':'detected from archive wrapper and runtime'}],'pyarmor':reports,'input_executed':False,'scope':'extracted archive modules'}
+            if args.module:
+                return inspect_obfuscation(selected[0].payload)
+            return {'plugins':[],'pyarmor':[],'input_executed':False,'note':'No PyArmor wrapper found in extracted Python modules.'}
+        with open(args.path,'rb') as stream:data=stream.read((8 << 20)+1)
         result=inspect_obfuscation(data)
-        if not args.module:
-            from .core.normalize.pyarmor import normalize_file
-            normalized=normalize_file(args.path,args.runtime,args.rkey)
-            result['pyarmor']=[]
-            for report in normalized:
-                pyc=report.pop('pyc',None)
-                if args.output:
-                    if len(normalized)!=1:raise ValueError('Select one payload to export normalized PYC')
-                    if pyc is None:report['output_skipped']='No complete PYC available'
-                    else:report['output']=write_new(args.output,pyc)
-                result['pyarmor'].append(report)
+        normalized=normalize_file(args.path,args.runtime,args.rkey)
+        result['pyarmor']=[]
+        for report in normalized:
+            pyc=report.pop('pyc',None)
+            if args.output:
+                if len(normalized)!=1:raise ValueError('Select one payload to export normalized PYC')
+                if pyc is None:report['output_skipped']='No complete PYC available'
+                else:report['output']=write_new(args.output,pyc)
+            result['pyarmor'].append(report)
         return result
     if c == 'native-session':
         from .core import project
@@ -244,7 +305,7 @@ def run(args):
 
     if c in ('decompile-native', 'decompile-jvm'):
         from .core.language_backends import analyze_native, analyze_jvm, rename_identifiers
-        report = (analyze_native(args.path, args.function, args.max_functions, args.timeout)
+        report = (analyze_native(args.path, args.function, args.max_functions, args.timeout, processor=args.processor, base_address=args.base_address)
                   if c == 'decompile-native' else analyze_jvm(args.path))
         if getattr(args, 'project', None):
             from .core.project import load as load_project
@@ -386,13 +447,13 @@ def run(args):
         if args.backend=='die':
             from .die_setup import install
             path=install(args.directory or tool_root()/'die')
-        elif args.backend in ('ghidra','cfr'):
+        elif args.backend in ('ghidra','cfr','jadx'):
             from .core.language_backends import install
             path=install(args.backend, args.directory)
         elif args.backend=='unluac':
             from .lua_setup import install
             path=install(Path(args.directory) if args.directory else tool_root())
-        else:raise ValueError('Choose --backend die, unluac, ghidra or cfr')
+        else:raise ValueError('Choose --backend die, unluac, ghidra, cfr or jadx')
         return {'installed':str(path)}
     if c=='build':
         from .core.build import prepare_quick_build,pyinstaller_arguments,resolve_python_modules,validate_sources,python_command
@@ -421,7 +482,17 @@ def run(args):
         if args.path:command.append(str(Path(args.path).resolve()))
         child=subprocess.Popen(command,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         return {'pid':child.pid}
+    if c=='strip-code':
+        from .core.strip_code import strip_unused
+        with tokenize.open(args.path) as stream:source=stream.read()
+        report=strip_unused(source,closed_world=args.closed_world)
+        if args.output:report['output']=write_new(args.output,report['source'].encode('utf-8'))
+        return report
     result=load(args.path)
+    if c in ('extract-project','extract-bytecode'):
+        from .core.project_export import export_project
+        return export_project(result,args.directory,mode='source' if c=='extract-project' else 'bytecode',
+                              include_dependencies=args.include_dependencies,engine=args.engine)
     if getattr(args, 'report', None):
         from .core.language_backends import report_entries
         from .core.project import fingerprint
@@ -433,7 +504,7 @@ def run(args):
     from .core.models import Kind
     from .cli import compatible_code
     for item in result.entries:
-        if item.code is None and item.container!='lua' and item.kind not in (Kind.NATIVE,Kind.RESOURCE):
+        if item.code is None and item.container not in ('lua','asar','android','apk-report') and item.kind not in (Kind.NATIVE,Kind.RESOURCE):
             try:item.code=compatible_code(item)
             except (ValueError,TypeError,EOFError,SyntaxError):pass
     if c=='views':return {'entries':[{'name':e.name,'container':e.container,'views':available_modes(e)} for e in result.entries]}
@@ -454,17 +525,24 @@ def run(args):
         found=[]
         for e in result.entries:
             if args.module and e.name!=args.module or args.container and e.container!=args.container:continue
+            from .core.analysis_index import search_entry
+            if c=='search' and args.decompiled and e.source is None and e.code is not None:
+                import types
+                if isinstance(e.code,types.CodeType):
+                    from .core.recovery import recover
+                    recovered=recover(e.code)
+                    for line,text in enumerate(recovered.source.splitlines(),1):
+                        if args.query.casefold() in text.casefold():found.append({'module':e.name,'container':e.container,'layer':'recovered source','line':line,'text':text[:2000],'confidence':'best-effort recovered text; not an original source/byte offset mapping'})
+                        if len(found)>=2000:break
+            for match in search_entry(e,args.query,c=='xref'):
+                found.append(match)
+                if len(found)>=2000:break
             if c=='xref':
                 if e.container!='native-analysis' or not e.source:continue
                 report=json.loads(e.source)
                 for key in ('imports','strings','functions','calls'):
                     for record in report.get(key,[]):
                         if args.query.casefold() in json.dumps(record,ensure_ascii=False).casefold():found.append({'module':e.name,'record_type':key,'record':record})
-            else:
-                from .core.pyc import raw_strings
-                lines=(e.source.splitlines() if e.source is not None else raw_strings(e.payload))
-                for i,text in enumerate(lines):
-                    if args.query.casefold() in text.casefold():found.append({'module':e.name,'container':e.container,'line_or_string_index':i+1,'text':text[:2000]})
             if len(found)>=2000:break
         return {'matches':found[:2000],'limit':2000,'confidence':'Record-specific; native function attribution remains guessed'}
     if c=='functions' and not args.module:
@@ -472,7 +550,13 @@ def run(args):
         if recovered:
             return {'functions':[{'name':e.name, **e.provenance} for e in recovered]}
     entry=member(result,args.module,args.container)
-    if c=='export':return {'output':write_new(args.output,entry.payload),'name':entry.name,'provenance':entry.provenance}
+    if c=='export':
+        if entry.content_type=='image' and not entry.payload and entry.origin_path and entry.size:
+            import shutil
+            with open(entry.origin_path,'rb') as source, open(args.output,'xb') as destination:
+                shutil.copyfileobj(source,destination,1 << 20)
+            return {'output':str(Path(args.output).resolve()),'name':entry.name,'file_backed':True}
+        return {'output':write_new(args.output,entry.payload),'name':entry.name,'provenance':entry.provenance}
     if c=='functions' and entry.content_type == 'text' and Path(entry.name).suffix.lower() in ('.js','.mjs','.cjs','.jsx','.ts','.tsx'):
         from .core.javascript import symbols
         return {'symbols':symbols(entry.source or '')}
@@ -491,11 +575,12 @@ def run(args):
             if not image.save(buffer,'PNG'):raise ValueError('PNG preview failed')
             data=bytes(buffer.data())
         else:
-            from PIL import Image,ImageOps
-            from .core.images import MAX_PIXELS
-            with Image.open(io.BytesIO(entry.payload)) as image:
-                if image.width*image.height>MAX_PIXELS:raise ValueError('Image preview exceeds 16 megapixels')
-                data=io.BytesIO();ImageOps.exif_transpose(image).convert('RGBA').save(data,format='PNG');data=data.getvalue()
+            from .core.images import preview_image
+            source = io.BytesIO(entry.payload) if entry.payload else entry.origin_path
+            data, details = preview_image(source, args.crop)
+            if data is None:
+                return {'preview_skipped': True, **details, 'input_modified': False}
+            return {'output':write_new(args.output,data),'format':'PNG', **details, 'input_modified':False}
         return {'output':write_new(args.output,data),'format':'PNG','input_modified':False}
     if c=='audio-play':
         if entry.content_type!='audio':raise ValueError('Select a recognized audio entry')
@@ -515,6 +600,8 @@ def run(args):
         if mode=='source' and entry.container in ('native-code','jvm-code'):
             mode='pseudocode' if entry.container=='native-code' else 'java'
         if mode=='source':mode='lua' if entry.container=='lua' else 'text' if entry.content_type in ('text','detection') else 'approx'
+        if mode == 'text' and args.text_page is not None:
+            return text_page(entry.payload, args.text_page)
         allowed={MODE_KEYS[name] for name in available_modes(entry)}
         if mode not in allowed:raise ValueError('View unavailable. Use views to list applicable views for this entry')
         if mode=='graph':
@@ -537,3 +624,25 @@ def run(args):
         if args.output:return {'output':write_new(args.output,text.encode('utf-8')),'warnings':warnings}
         return {'text':text,'warnings':warnings,'mode':mode,'executed':False}
     raise ValueError('Unsupported command')
+
+
+def text_page(data, page):
+    size = 256 * 1024
+    pages = max(1, (len(data) + size - 1) // size)
+    if not 0 <= page < pages:
+        raise ValueError('Text page out of range')
+
+    def boundary(pos):
+        pos = min(pos, len(data))
+        for _ in range(3):
+            if pos == len(data) or data[pos] & 0xc0 != 0x80:
+                break
+            pos += 1
+        return pos
+
+    start, end = boundary(page * size), boundary((page + 1) * size)
+    chunk = data[start:end]
+    text = chunk.decode('utf-8-sig' if page == 0 else 'utf-8', errors='replace')
+    warnings = ['Binary or non-UTF-8 data. Invalid characters are shown as �.'] if '\x00' in text or '�' in text else []
+    return {'text': text.replace('\x00', '␀'), 'page': page, 'pages': pages,
+            'offset': start, 'end': end, 'mode': 'text', 'executed': False, 'warnings': warnings}

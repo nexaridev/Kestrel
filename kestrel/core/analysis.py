@@ -83,6 +83,16 @@ def analyze(path: str) -> AnalysisResult:
             res.python_version=res.properties['Detected Python']
             res.version_evidence='PyArmor header and statically decoded marshal stream'
             return res
+        if Path(path).suffix.lower() in ('.7z','.rar','.tar','.gz','.bz2','.xz','.tgz','.cab','.iso','.zst'):
+            from .unpack import inspect_archive as inspect_generic_archive
+            res.format,res.entries,res.warnings,res.properties=inspect_generic_archive(path)
+            return res
+        if Path(path).suffix.lower()=='.pak':
+            from .pak import inspect_pak
+            pak=inspect_pak(path)
+            if pak is not None:
+                res.format,res.entries,res.warnings,res.properties=pak
+                return res
         from .javascript import inspect_javascript
         javascript = inspect_javascript(path)
         if javascript is not None:
@@ -125,6 +135,10 @@ def analyze(path: str) -> AnalysisResult:
                 binary = inspect_pe(path)
                 if binary is None and Path(path).suffix.lower() == ".bin":
                     binary = inspect_bin(path)
+                if binary is None and Path(path).suffix.lower() in ('.pak', '.dat', '.txt', '.html', '.ks', '.json', '.css', '.md', '') and Path(path).stat().st_size <= 512 << 20:
+                    from .assets import asset_entry
+                    raw = asset_entry(Path(path).name, Path(path).read_bytes(), 'raw-file', str(path), measure=False)
+                    binary = ('File', [raw], [], {})
                 if binary is None:
                     raise
                 res.format, res.entries, res.warnings, res.properties = binary
@@ -141,7 +155,7 @@ def analyze(path: str) -> AnalysisResult:
                         res.properties.update(properties)
                         res.format = 'Binary with Lua'
                 res.python_version = "Not applicable"
-                res.version_evidence = "PE/CLR headers; no Python version inferred"
+                res.version_evidence = "No Python version inferred"
                 return res
             res.pyver = arch.pyver
             res.entries = arch.load()
@@ -180,6 +194,13 @@ def analyze(path: str) -> AnalysisResult:
                 if _is_pyinstaller_runtime_script(entry.name)
                 else Kind.ENTRYPOINT
             )
+
+    from .normalize.pyarmor import normalize_entries
+    normalized=normalize_entries(res.entries)
+    if normalized:
+        res.properties['Protector']='PyArmor'
+        res.properties['PyArmor modules']=str(len(normalized))
+        res.properties['PyArmor normalization']='partial' if any(r['partial'] for r in normalized) else 'decoded; protection hooks remain opaque'
 
     scripts = [
         e for e in res.entries
@@ -261,6 +282,8 @@ class RenderTask(QRunnable):
             return beautify(e.source or ''), ['Formatted for reading; original bytes remain in Text / Code. No code executed.']
         if self.mode in ('pseudocode', 'java') and e.container in ('native-code', 'jvm-code'):
             return e.source or '', [e.notes]
+        if self.mode == 'text' and e.container == 'asar':
+            return e.payload.decode('utf-8-sig', errors='replace'), []
         if self.mode == 'text' and e.content_type in ('text','detection'):
             return e.source or '', []
         if e.container == 'lua':
@@ -279,7 +302,7 @@ class RenderTask(QRunnable):
                     for n,v in enumerate(p.constants) if isinstance(v,bytes)), []
         if self.mode == "metadata":
             if e.content_type == "metadata":
-                return e.payload.decode("utf-8"), ["Recognized image metadata. Select raw entries for original bytes."]
+                return e.payload.decode("utf-8"), ["Static inspection metadata. Select raw entries for original bytes."]
             return "Select Image metadata.json in the explorer.", []
         if e.container == "dotnet-code" and self.mode in ("csharp", "cil", "approx"):
             return decompile_managed(e.origin_path, il=self.mode == "cil")
@@ -295,6 +318,13 @@ class RenderTask(QRunnable):
 
         if e.kind == Kind.NATIVE:
             return pyc.hexdump(e.payload[:8192]), ["Native or managed section: hex and raw strings are available; Python recovery does not apply."]
+        protection=e.evidence.get('pyarmor',{})
+        if self.mode=='approx' and protection.get('partial'):
+            warning='PyArmor normalization incomplete: '+str(protection.get('unsupported_reason'))
+            return '# '+warning+'\n# The encrypted payload has not been recovered. Inspect Bytecode or normalization metadata.\n',[warning]
+        if self.mode=='approx' and protection and e.code is not None:
+            from .normalize.pyarmor_projection import recover_source
+            return recover_source(e.code)
         if self.mode == "approx" and e.source is not None:
             return e.source, ["Original packaged Python source."]
         if e.code is None:

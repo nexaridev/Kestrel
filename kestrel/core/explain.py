@@ -38,6 +38,8 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
             continue
         if op == "NOP":
             lines.append("Does nothing here (NOP). Execution continues to the next instruction.")
+        elif op == "LOAD_BUILD_CLASS":
+            stack.append("the Python class builder")
         elif op == "MAKE_CELL":
             lines.append(f"Prepares shared storage for variable {arg!r}, so nested functions can access it.")
         elif op == "LOAD_CLOSURE":
@@ -78,7 +80,6 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
         elif op == "STORE_SUBSCR":
             key, collection, value = pop(), pop(), pop()
             if collection == "variable '__annotations__'" and key.startswith('text '):
-                import ast
                 name = ast.literal_eval(key[5:])
                 type_name = value[len('variable '):] if value.startswith('variable ') else value
                 lines.append(f"Annotates {name!r} with type {type_name}.")
@@ -132,7 +133,6 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
             count = item.arg or 0
             values = [f"item {index + 1} of {sequence}" for index in range(count)]
             if sequence.startswith("tuple "):
-                import ast
                 try:
                     literal = ast.literal_eval(sequence[6:])
                     if isinstance(literal, tuple) and len(literal) == count:
@@ -172,6 +172,13 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
                 value = 'dictionary containing ' + (', '.join(f'{pairs[n]}: {pairs[n+1]}' for n in range(0,len(pairs),2)) or 'no entries')
             stack.append(value[:300])
             lines.append(f"Builds a dictionary with {count} entries.")
+        elif op in {"DICT_MERGE", "DICT_UPDATE"}:
+            value = pop()
+            depth = item.arg or 1
+            original = stack[-depth] if len(stack)>=depth else "the dictionary being built"
+            if len(stack)>=depth:
+                stack[-depth]=(f"{original}, merged with {value}")[:300]
+            lines.append(f"Merges the entries from {value} into {original}." + (" Duplicate keyword names raise TypeError." if op=='DICT_MERGE' else " Existing keys are replaced."))
         elif op == "RETURN_CONST":
             lines.append(f"Returns {shorten(arg)}.")
         elif op == "RETURN_VALUE":
@@ -212,14 +219,47 @@ def explain_block(instructions, initial_stack=None, return_stack=False):
         elif op == "GET_ITER":
             value = pop()
             stack.append(f"iterator over {value}")
-        elif op in {"CALL", "CALL_FUNCTION", "CALL_METHOD", "CALL_FUNCTION_EX", "CALL_FUNCTION_KW"}:
+        elif op == "CALL_FUNCTION_EX":
+            keywords = pop() if (item.arg or 0) & 1 else None
+            arguments = pop()
+            target = pop()
+            display_name = _callable_label(target)
+            hook = None
+            if target.startswith("text "):
+                try:
+                    marker = ast.literal_eval(target[5:])
+                    if isinstance(marker,str) and marker.startswith(('__pyarmor_enter_', '__pyarmor_exit_', '__pyarmor_leave_')):
+                        hook = marker
+                except (SyntaxError,ValueError):
+                    pass
+            if hook:
+                role = 'enters' if hook.startswith('__pyarmor_enter_') else 'leaves'
+                lines.append(f"Calls the opaque PyArmor protection hook {hook!r}; {role} the protected function using unpacked protection metadata. The hook's internal behavior is not inferred.")
+            else:
+                callable_text = display_name or target
+                lines.append(f"Calls {callable_text} with positional arguments unpacked from {arguments}" + (f" and keyword arguments unpacked from {keywords}" if keywords is not None else '') + ". Equivalent call form: function(*args" + (", **kwargs" if keywords is not None else '') + ").")
+            stack.append(f"the result of calling {display_name or hook}" if display_name or hook else "the call result")
+            keyword_names = None
+        elif op in {"CALL", "CALL_FUNCTION", "CALL_METHOD", "CALL_FUNCTION_KW"}:
             count = item.arg if op in {"CALL", "CALL_FUNCTION"} else None
             display_name = None
+            if count == 0 and len(stack) >= 2 and stack[-1].startswith(('function ', 'the result of calling class ')) and _callable_label(stack[-2]):
+                decorated, decorator = pop(), pop()
+                display_name = _callable_label(decorator)
+                lines.append(f"Applies decorator {display_name} to {decorated}.")
+                stack.append(f"the result of calling {display_name}")
+                keyword_names = None
+                continue
             if count is not None and len(stack) >= count + 1:
                 arguments = [pop() for _ in range(count)][::-1]
                 callable_name = pop()
                 display_name = _callable_label(callable_name)
-                if display_name is not None:
+                if callable_name == "the Python class builder" and len(arguments) >= 2:
+                    class_name = arguments[1].removeprefix('text ')
+                    bases = arguments[2:]
+                    lines.append(f"Creates class {class_name}" + (" inheriting from " + ", ".join(bases) if bases else "") + "; its body has a separate flow graph.")
+                    display_name = 'class ' + class_name
+                elif display_name is not None:
                     if count == 0:
                         lines.append(f"Calls {display_name}() with no arguments.")
                     else:

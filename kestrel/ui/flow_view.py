@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt, QPointF, QRectF, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPainterPathStroker, QPen, QPolygonF
+from PySide6.QtGui import QAction, QColor, QFont, QPainter, QPainterPath, QPainterPathStroker, QPen, QPolygonF
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QComboBox, QGraphicsView, QGraphicsScene, QGraphicsPathItem, QGraphicsItem,
     QPlainTextEdit, QFileDialog, QSplitter, QCheckBox)
@@ -110,6 +110,14 @@ class FlowView(QWidget):
         self.canvas.setDragMode(QGraphicsView.ScrollHandDrag)
         self.canvas.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.canvas.setBackgroundBrush(QColor("#0b1019"))
+        self.show_help_action = QAction("Show graph help", self)
+        self.show_help_action.setCheckable(True)
+        self.show_help_action.setChecked(True)
+        self.show_help_action.toggled.connect(self.note.setVisible)
+        self.show_help_action.toggled.connect(self.color_legend.setVisible)
+        for surface in (self, self.note, self.color_legend, self.canvas):
+            surface.setContextMenuPolicy(Qt.ActionsContextMenu)
+            surface.addAction(self.show_help_action)
         self.scene.selectionChanged.connect(self._picked)
         self.output_splitter = QSplitter(Qt.Vertical)
         self.output_splitter.setChildrenCollapsible(False)

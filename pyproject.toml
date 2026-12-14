@@ -1,6 +1,6 @@
 [project]
 name = "kestrel"
-version = "0.2.2"
+version = "0.2.5"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE", "kestrel/licenses/*"]
 description = "Desktop workbench for static binary inspection and best-effort code recovery"
@@ -16,6 +16,7 @@ build = ["pyinstaller>=6.0"]
 kestrel = "kestrel.app:main"
 kestrel-cli = "kestrel.cli:main"
 kestrel-mcp = "kestrel.mcp_server:main"
+kestrel-bc-to-c = "kestrel.bc_to_code:main"
 
 [build-system]
 requires = ["setuptools>=77"]
